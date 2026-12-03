@@ -12,7 +12,7 @@ gorsel: ./medya/guaj-pencere.webp
 
 ## Ne bu?
 
-[Videoda](/gundem/2026/12/istanbul-guaj-pencere/) aynı İstanbul görüntüsünün iki hali üst üste duruyor: altta soluk tonlu gerçek görüntü, üstte guaj boyalı hali. Boyalı katman yalnızca elle çizilmiş gibi titreyen bir pencerenin içinden görünüyor. Boyalı katmanı Kling 4.0 üretti, maskeyi Claude Code'un yazdığı bir Python betiği. Bu sayfada çalışma düzenini, kullandığımız promptları ve maskeyi "elle çizilmiş" gösteren püf noktalarını bulacaksınız.
+[Reels'te](https://www.instagram.com/reel/DgfbF_PSgVw/) paylaştığımız [videoda](/gundem/2026/12/istanbul-guaj-pencere/) aynı İstanbul görüntüsünün iki hali üst üste duruyor: altta soluk tonlu gerçek görüntü, üstte guaj boyalı hali. Boyalı katman yalnızca elle çizilmiş gibi titreyen bir pencerenin içinden görünüyor. Boyalı katmanı Kling 4.0 üretti, maskeyi Claude Code'un yazdığı bir Python betiği. Bu sayfada çalışma düzenini, kullandığımız promptları ve maskeyi "elle çizilmiş" gösteren püf noktalarını bulacaksınız.
 
 **PDF olarak indirin:** [Guaj pencere rehberi (PDF)](/indir/guaj-pencere.pdf)
 

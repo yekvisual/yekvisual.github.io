@@ -20,6 +20,7 @@ medya:
   - { tip: video, src: "./istanbul-guaj-pencere/istanbul-guaj-pencere.mp4", alt: "30 saniyelik dikey video: soluk tonlu gerçek İstanbul görüntülerinin içinde, kenarı titreyen guaj boyalı bir pencere planlar boyunca geziyor; açılışta denizden yunus biçiminde sıçrıyor, sonda üçe bölünüyor. Sessiz.", kaynak: "YEK Lab" }
   - { tip: video, src: "./istanbul-guaj-pencere/surec-4-panel.mp4", alt: "Süreç videosu, dört panel: gerçek görüntü (pastel), guaj katmanı, siyah-beyaz maske ve sonuç yan yana.", kaynak: "YEK Lab" }
 kaynaklar:
+  - { ad: "Videonun Reels gönderisi", url: "https://www.instagram.com/reel/DgfbF_PSgVw/" }
   - { ad: "Magnific", url: "https://magnific.ai" }
   - { ad: "Kling AI", url: "https://klingai.com" }
   - { ad: "Claude Code", url: "https://claude.com/claude-code" }
@@ -28,7 +29,7 @@ kaynaklar:
 
 ## Ne yaptık?
 
-30 saniyelik, dikey bir İstanbul videosu hazırladık. Videoda aynı görüntünün iki hali üst üste duruyor: altta soluk, pastel tona çekilmiş gerçek görüntü; üstte aynı videonun guaj boyalı hali. Boyalı katman yalnızca bir "pencerenin" içinden görünüyor. Pencerenin kenarı elle çizilmiş gibi titriyor ve bir nesneyi ortadan kestiğinde, örneğin Ortaköy Camii'nin yarısı boyalı yarısı gerçek kaldığında, gerçekle çizim aynı karede yan yana duruyor.
+[Reels'te](https://www.instagram.com/reel/DgfbF_PSgVw/) paylaştığımız 30 saniyelik, dikey bir İstanbul videosu hazırladık. Videoda aynı görüntünün iki hali üst üste duruyor: altta soluk, pastel tona çekilmiş gerçek görüntü; üstte aynı videonun guaj boyalı hali. Boyalı katman yalnızca bir "pencerenin" içinden görünüyor. Pencerenin kenarı elle çizilmiş gibi titriyor ve bir nesneyi ortadan kestiğinde, örneğin Ortaköy Camii'nin yarısı boyalı yarısı gerçek kaldığında, gerçekle çizim aynı karede yan yana duruyor.
 
 Videoda yedi plan var: Ortaköy, sandal, yukarıdan trafik, sarı taksi, gün batımında balıkçı, vapur silueti ve fener. Pencere her planda açılıp kapanmıyor; tek bir boya lekesi bütün film boyunca yaşıyor ve kesmelerden geçerek bir ilgi noktasından ötekine akıyor:
 
