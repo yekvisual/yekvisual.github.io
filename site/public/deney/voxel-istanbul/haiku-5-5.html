@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voxel Istanbul</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #panel {
+    position: fixed; left: 2.2%; top: 5%; padding: .55em .95em; border-radius: .4em;
+    background: rgba(6, 10, 20, .55); color: #fff;
+    font-family: system-ui, "Segoe UI", Arial, sans-serif;
+    font-size: clamp(12px, 3.3vh, 30px); line-height: 1.5; letter-spacing: .05em;
+    font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+    pointer-events: none;
+  }
+  #panel div { display: flex; justify-content: space-between; gap: 1.6em; min-width: 11em; }
+  #panel span { opacity: .7; font-weight: 500; }
+  #panel b { font-weight: 700; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <div><span>YIL</span><b id="yil">1923</b></div>
+  <div><span>NÜFUS</span><b id="nufus">690.000</b></div>
+  <div><span>BİNA</span><b id="bina">60.000</b></div>
+  <div><span>ARABA</span><b id="araba">120</b></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ================= Genel ================= */
+const DURATION = 20;
+window.__DURATION = DURATION;
+const CAPTURE = new URLSearchParams(location.search).get('capture') === '1';
+
+// Sabit tohumlu rastgelelik (Math.random yok): her çalıştırmada aynı şehir
+let seed = 1923;
+function rnd() {
+  seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+const yearT = y => (y - 1923) / 103 * 12;          // yıl -> saniye (1923..2026 = 0..12 sn)
+const hex = h => new THREE.Color(h);
+const pick = arr => arr[Math.floor(rnd() * arr.length)];
+
+/* ================= Coğrafya ================= */
+const R_LAND = 55;
+const xc = z => 4 * Math.sin(z * 0.06);                       // Boğaz merkez hattı
+const halfW = z => 3.0 + 0.8 * Math.sin(z * 0.11 + 1.0);      // Boğaz yarı genişliği
+const coastR = a => R_LAND + 2.5 * Math.sin(3 * a + 0.7) + 1.5 * Math.cos(5 * a + 1.3) + 1.0 * Math.sin(9 * a);
+const edgeX = z => Math.sqrt(Math.max(0, (R_LAND - 5) ** 2 - z * z));
+function landAt(x, z, m = 0) {
+  const r = Math.hypot(x, z), a = Math.atan2(z, x);
+  if (r > coastR(a) - m) return false;
+  if (Math.abs(x - xc(z)) < halfW(z) + m) return false;
+  return true;
+}
+
+/* ================= Sahne, kamera, renderer ================= */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: CAPTURE });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xcfe6fb, 260, 950);
+const camera = new THREE.PerspectiveCamera(42, 3, 0.5, 2000);
+
+const C = {
+  topDay: hex(0x4c8bd1), topNight: hex(0x040710), duskTop: hex(0x2b2f6e),
+  horDay: hex(0xcfe6fb), horNight: hex(0x1a2446), sunsetHor: hex(0xff9a5c),
+  seaDay: hex(0x1d6490), seaNight: hex(0x06112a),
+  sunW: hex(0xfff4e0), sunOr: hex(0xff8a3d), moon: hex(0x9db8ff),
+  hemiDay: hex(0xbfe6ff), hemiNight: hex(0x24355e), gndDay: hex(0x6b5a44), gndNight: hex(0x0c0f18),
+};
+
+// Gökyüzü: gradyan küre + yıldızlar + güneş/ay diski (kamera ile birlikte hareket eder)
+const skyU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() } };
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 uTop; uniform vec3 uHor; varying vec3 vD;
+    void main(){ float h = clamp(vD.y, 0.0, 1.0); vec3 c = mix(uHor, uTop, pow(h, 0.5));
+      gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0); }`
+});
+const skyGroup = new THREE.Group();
+skyGroup.add(new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), skyMat));
+const starPos = [];
+for (let i = 0; i < 600; i++) {
+  const y = 0.06 + rnd() * 0.9, r = Math.sqrt(1 - y * y), a = rnd() * Math.PI * 2;
+  starPos.push(Math.cos(a) * r * 860, y * 860, Math.sin(a) * r * 860);
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+  color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false
+}));
+skyGroup.add(stars);
+const sunDisk = new THREE.Mesh(new THREE.SphereGeometry(20, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff1c4, fog: false }));
+const moonDisk = new THREE.Mesh(new THREE.SphereGeometry(11, 20, 14), new THREE.MeshBasicMaterial({ color: 0xe6edff, fog: false }));
+skyGroup.add(sunDisk, moonDisk);
+scene.add(skyGroup);
+
+// Işıklar
+const hemi = new THREE.HemisphereLight(0xbfe6ff, 0x6b5a44, 0.95);
+const sun = new THREE.DirectionalLight(0xffffff, 2.7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 20, far: 420 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.25;
+scene.add(hemi, sun, sun.target);
+
+// Gece payı: pencereler ve ışıklar bu değerle yanar
+const NIGHT = { value: 0 };
+
+// Yardımcı: dokular (canvas ile)
+function makeTex(w, h, fn, mode) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); const img = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = clamp(fn(x / (w - 1), y / (h - 1)));
+    const k = (y * w + x) * 4;
+    if (mode === 'alpha') { img.data[k] = 255; img.data[k + 1] = 255; img.data[k + 2] = 255; img.data[k + 3] = v * 255; }
+    else { img.data[k] = img.data[k + 1] = img.data[k + 2] = v * 255; img.data[k + 3] = 255; }
+  }
+  ctx.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(c);
+}
+
+// Deniz
+const waterTex = makeTex(256, 256, (u, v) =>
+  0.5 + 0.22 * Math.sin(u * Math.PI * 2 * 6 + v * Math.PI * 4) * Math.cos(v * Math.PI * 10) + 0.12 * (rnd() - 0.5), 'gray');
+waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
+waterTex.repeat.set(90, 90);
+const waterMat = new THREE.MeshStandardMaterial({
+  color: C.seaDay.clone(), roughness: 0.22, metalness: 0.0,
+  bumpMap: waterTex, bumpScale: 1.2, side: THREE.DoubleSide
+});
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), waterMat);
+sea.receiveShadow = true;
+scene.add(sea);
+
+// Ada: kıyı şekli (düz poligon), kumsal halkası, Boğaz kesimi (su şeridi)
+function shapeGeo(extra) {
+  const s = new THREE.Shape();
+  for (let i = 0; i <= 200; i++) {
+    const a = i / 200 * Math.PI * 2, r = coastR(a) + extra;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (i === 0) s.moveTo(x, -z); else s.lineTo(x, -z);
+  }
+  return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
+}
+const sandMat = new THREE.MeshStandardMaterial({ color: 0xd8c48f, roughness: 1 });
+const landMat = new THREE.MeshStandardMaterial({ color: 0x6e9650, roughness: 0.95 });
+const beach = new THREE.Mesh(shapeGeo(1.4), sandMat); beach.position.y = 0.3; scene.add(beach);
+const land = new THREE.Mesh(shapeGeo(0), landMat); land.position.y = 0.4; land.receiveShadow = true; scene.add(land);
+function makeStrip(zMin, zMax, n, y, mat) {
+  const pos = [], idx = [];
+  for (let i = 0; i <= n; i++) {
+    const z = lerp(zMin, zMax, i / n), c = xc(z), h = halfW(z);
+    pos.push(c - h, y, z, c + h, y, z);
+    if (i < n) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+scene.add(makeStrip(-80, 80, 160, 0.46, waterMat));
+
+/* ================= Yollar ================= */
+const roadDefs = [];
+const shoreW = [], shoreE = [];
+for (let z = -40; z <= 40.001; z += 2) {
+  shoreW.push([xc(z) - halfW(z) - 3.2, z]);
+  shoreE.push([xc(z) + halfW(z) + 3.2, z]);
+}
+roadDefs.push({ pts: shoreW, y: 0.56, loop: false, s: 0 });
+roadDefs.push({ pts: shoreE, y: 0.56, loop: false, s: 0 });
+const ring = [];
+for (let a = 0; a <= Math.PI * 2 + 1e-6; a += 0.2) ring.push([-24 + 10.5 * Math.cos(a), 22 + 10.5 * Math.sin(a)]);
+roadDefs.push({ pts: ring, y: 0.56, loop: true, s: 0 });
+for (const z of [-24, 6, 30]) {
+  const e = edgeX(z);
+  roadDefs.push({ pts: [[-e, z], [xc(z) - halfW(z) - 2.6, z]], y: 0.56, loop: false, s: 0 });
+  roadDefs.push({ pts: [[xc(z) + halfW(z) + 2.6, z], [e, z]], y: 0.56, loop: false, s: 0 });
+}
+// Boğaz köprüleri: 1973 (güney), 1988 (orta), 2016 (kuzey)
+const BRIDGES = [
+  { name: 'b1973', z: 14, year: 1973 },
+  { name: 'b1988', z: -20, year: 1988 },
+  { name: 'b2016', z: -42, year: 2016 },
+].map(b => ({ ...b, s: yearT(b.year) }));
+for (const b of BRIDGES) {
+  const e = edgeX(b.z) + 1.5;
+  roadDefs.push({ pts: [[-e, b.z], [e, b.z]], y: 9.6, loop: false, s: b.s, bridge: b });
+}
+
+function distToRoads(x, z) {
+  let best = 1e9;
+  for (const r of roadDefs) for (let i = 0; i < r.pts.length - 1; i++) {
+    const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+    const k = clamp(((x - ax) * dx + (z - az) * dz) / L2);
+    best = Math.min(best, Math.hypot(ax + dx * k - x, az + dz * k - z));
+  }
+  return best;
+}
+
+// Yol parçaları (görsel)
+const ROADSEG = [];
+for (const r of roadDefs) for (let i = 0; i < r.pts.length - 1; i++) {
+  const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
+  const len = Math.hypot(bx - ax, bz - az);
+  if (len < 1e-3) continue;
+  ROADSEG.push({ ax, az, bx, bz, len, y: r.y, s: r.s, ry: Math.atan2(bx - ax, bz - az) });
+}
+const roadMesh = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(1.2, 0.12, 1),
+  new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.9 }),
+  ROADSEG.length
+);
+for (let i = 0; i < ROADSEG.length; i++) roadMesh.setColorAt(i, hex(0x3b3f46));
+roadMesh.receiveShadow = true; roadMesh.frustumCulled = false;
+scene.add(roadMesh);
+
+/* ================= Binalar ================= */
+// Dışlama daireleri: camiler, kule, Galata, kule tepesi, köprü ayakları
+const EXCL = [
+  { x: -22, z: 18, r: 7 }, { x: -31, z: 26, r: 5.5 }, { x: -14, z: 29, r: 5 },
+  { x: -10, z: -4, r: 4.5 }, { x: 34, z: -6, r: 13 }, { x: 30, z: 14, r: 5 }, { x: 36, z: -30, r: 5 },
+];
+for (const b of BRIDGES) {
+  const off = halfW(b.z) + 2.6;
+  EXCL.push({ x: xc(b.z) - off, z: b.z, r: 3.5 }, { x: xc(b.z) + off, z: b.z, r: 3.5 });
+}
+const excluded = (x, z) => EXCL.some(e => Math.hypot(x - e.x, z - e.z) < e.r);
+
+const HOUSE_C = [0xd9a277, 0xc97b5c, 0xe8d3b0, 0xb9785a, 0xf0e4cf, 0x9c6a4f, 0xe3b58a];
+const APT_C = [0xeae6dc, 0xd8d3c6, 0xc7c2b6, 0xe2d6bf, 0xcdd7d6, 0xf3efe6];
+const TOWER_C = [0x7b8fa6, 0x9fb3c2, 0x5f7389, 0xb8c6d2, 0x6f8f9a, 0x4d6175];
+const TREE_C = [0x4f8a3a, 0x3f7a33, 0x6aa84f, 0x5a9440];
+const CAR_C = [0xe8e8e8, 0x1d2a3a, 0xb3202a, 0x2e5ea8, 0xf2c230, 0x9aa3ad, 0x2f6b4f];
+
+const B = [];       // binalar: {x,z,w,d,h,s,color}  s = inşa başlangıç saniyesi
+const TREES = [];   // ağaçlar
+const CELL = 2.3;
+for (let gx = -58; gx <= 58; gx += CELL) for (let gz = -58; gz <= 58; gz += CELL) {
+  const x = gx + (rnd() - 0.5) * 0.7, z = gz + (rnd() - 0.5) * 0.7;
+  const q = rnd(), q2 = rnd(), tr = rnd();
+  const w = 1.6 + rnd() * 0.5, d = 1.6 + rnd() * 0.5;
+  if (!landAt(x, z, 2.0) || excluded(x, z) || distToRoads(x, z) < 2.2) continue;
+  if (q < 0.12) { // boş lot: bazen ağaç/park
+    if (tr < 0.45) TREES.push({ x, z, h: 1.1 + rnd() * 1.3, s: 0.4 + rnd() * 3.2 });
+    continue;
+  }
+  const dE = Math.hypot(x + 20, z + 34), dA = Math.hypot(x - 30, z - 20), dH = Math.hypot(x + 24, z - 22);
+  let kind, h, s, pal;
+  if (dE < 9.5 && q2 < 0.88) { kind = 'tower'; h = 16 + rnd() * 20; s = 8.6 + rnd() * 2.6; pal = TOWER_C; }
+  else if (dA < 7 && q2 < 0.45) { kind = 'tower'; h = 10 + rnd() * 8; s = 9.4 + rnd() * 1.8; pal = TOWER_C; }
+  else if (dH < 14) {
+    if (q2 < 0.8) { kind = 'house'; h = 1.8 + rnd() * 1.2; s = 0.2 + rnd() * 2.6; pal = HOUSE_C; }
+    else { kind = 'apt'; h = 4 + rnd() * 3; s = 2 + rnd() * 3; pal = APT_C; }
+  }
+  else if (q2 < 0.42) { kind = 'house'; h = 1.6 + rnd() * 1.2; s = 0.2 + rnd() * 3.6; pal = HOUSE_C; }
+  else if (q2 < 0.93) { kind = 'apt'; h = 4.5 + rnd() * 4.5; s = 3.6 + rnd() * 5.2; pal = APT_C; }
+  else { kind = 'apt'; h = 9 + rnd() * 4; s = 8.5 + rnd() * 1.8; pal = TOWER_C; }
+  B.push({ x, z, w, d, h, s, kind, color: pick(pal) });
+}
+
+const bGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const bMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.02 });
+// Pencereler: dünya koordinatında ızgara; gündüz hafif koyu, gece sarı yanar
+bMat.onBeforeCompile = sh => {
+  sh.uniforms.uNight = NIGHT;
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWP;\nvarying vec3 vWN;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+      mat4 mI = modelMatrix * instanceMatrix;
+      vWP = (mI * vec4(transformed, 1.0)).xyz;
+      vWN = normalize(mat3(mI) * objectNormal);`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+      varying vec3 vWP; varying vec3 vWN; uniform float uNight;
+      float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 wq = abs(vWN.x) > abs(vWN.z) ? vec2(vWP.z, vWP.y) : vec2(vWP.x, vWP.y);
+      float vertF = 1.0 - step(0.5, abs(vWN.y));
+      vec2 wc = wq / vec2(1.1, 1.3);
+      vec2 wf = fract(wc); vec2 wid = floor(wc);
+      float winM = step(0.2, wf.x) * step(wf.x, 0.74) * step(0.25, wf.y) * step(wf.y, 0.8) * vertF;
+      float litR = step(0.45, hash21(wid + vec2(7.1, 3.7)));
+      diffuseColor.rgb *= 1.0 - 0.16 * winM * (1.0 - uNight);`)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += vec3(1.0, 0.74, 0.42) * winM * litR * uNight * 1.7;`);
+};
+const bMesh = new THREE.InstancedMesh(bGeo, bMat, B.length);
+B.forEach((b, i) => bMesh.setColorAt(i, hex(b.color)));
+bMesh.instanceColor.needsUpdate = true;
+bMesh.castShadow = true; bMesh.receiveShadow = true; bMesh.frustumCulled = false;
+scene.add(bMesh);
+
+const treeMesh = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), TREES.length
+);
+TREES.forEach((t, i) => treeMesh.setColorAt(i, hex(pick(TREE_C))));
+treeMesh.instanceColor.needsUpdate = true;
+treeMesh.castShadow = true; treeMesh.frustumCulled = false;
+scene.add(treeMesh);
+
+/* ================= Anıtlar: camiler, Galata, TV kulesi ================= */
+const creamMat = new THREE.MeshStandardMaterial({ color: 0xf2ead6, roughness: 0.8 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xe0b860, roughness: 0.5, metalness: 0.0 });
+const roofMat = new THREE.MeshStandardMaterial({ color: 0x8a5a44, roughness: 0.8 });
+const concMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.7 });
+const hillMat = new THREE.MeshStandardMaterial({ color: 0x5c8a45, roughness: 1 });
+const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 });
+const steelMat = new THREE.MeshStandardMaterial({ color: 0x8d98a6, roughness: 0.5, metalness: 0.1 });
+const cableMat = new THREE.MeshStandardMaterial({ color: 0x2c3440, roughness: 0.6 });
+
+function addMesh(parent, geo, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+}
+function makeMosque(x, z, big) {
+  const g = new THREE.Group();
+  const W = big ? 7.5 : 5.5, H = big ? 3.4 : 2.6;
+  addMesh(g, new THREE.BoxGeometry(W, H, W).translate(0, H / 2, 0), creamMat);
+  addMesh(g, new THREE.SphereGeometry(big ? 3.3 : 2.3, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), goldMat, 0, H, 0);
+  const mh = big ? 15 : 10, off = W / 2 + 0.6;
+  const corners = big ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : [[-1, -1], [1, 1]];
+  for (const [cx, cz] of corners) {
+    addMesh(g, new THREE.CylinderGeometry(0.42, 0.5, mh, 10).translate(0, mh / 2, 0), creamMat, cx * off, 0, cz * off);
+    addMesh(g, new THREE.ConeGeometry(0.55, 1.6, 10).translate(0, mh + 0.8, 0), goldMat, cx * off, 0, cz * off);
+  }
+  g.position.set(x, 0.4, z); scene.add(g); return g;
+}
+function makeGalata(x, z) {
+  const g = new THREE.Group();
+  addMesh(g, new THREE.CylinderGeometry(2.0, 2.2, 13, 14).translate(0, 6.5, 0), creamMat);
+  addMesh(g, new THREE.CylinderGeometry(2.5, 2.5, 1.2, 14).translate(0, 13.6, 0), creamMat);
+  addMesh(g, new THREE.ConeGeometry(2.6, 6, 14).translate(0, 16, 0), roofMat);
+  g.position.set(x, 0.4, z); scene.add(g); return g;
+}
+function makeTower(x, yBase, z) {
+  const g = new THREE.Group();
+  addMesh(g, new THREE.CylinderGeometry(3.2, 3.6, 7, 16).translate(0, 3.5, 0), concMat);
+  addMesh(g, new THREE.CylinderGeometry(0.9, 1.4, 40, 12).translate(0, 27, 0), concMat);
+  addMesh(g, new THREE.CylinderGeometry(3.0, 2.4, 4, 16).translate(0, 38, 0), concMat);
+  addMesh(g, new THREE.CylinderGeometry(1.4, 0.8, 3, 12).translate(0, 48.5, 0), concMat);
+  addMesh(g, new THREE.CylinderGeometry(0.12, 0.3, 16, 6).translate(0, 58, 0), concMat);
+  const red = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+  red.position.set(0, 66.2, 0); g.add(red);
+  g.position.set(x, yBase, z); scene.add(g); return g;
+}
+// Asya yakası tepe + TV kulesi
+const hill = new THREE.Mesh(new THREE.ConeGeometry(12, 7, 24).translate(0, 3.5, 0), hillMat);
+hill.position.set(34, 0.4, -6); hill.receiveShadow = true; scene.add(hill);
+
+const MOSQUES = [
+  { x: -22, z: 18, big: true, s: 0.3 }, { x: -31, z: 26, big: false, s: 0.9 }, { x: -14, z: 29, big: false, s: 1.2 },
+  { x: 30, z: 14, big: true, s: 4.2 }, { x: 36, z: -30, big: false, s: 5.0 },
+];
+// Büyüme listesi: {o: grup, s: başlangıç, dur: süre}
+const GROW = [];
+for (const m of MOSQUES) GROW.push({ o: makeMosque(m.x, m.z, m.big), s: m.s, dur: 1.4 });
+GROW.push({ o: makeGalata(-10, -4), s: 0, dur: 1.0 });
+GROW.push({ o: makeTower(34, 7.4, -6), s: yearT(2020), dur: 1.0 });
+const TOTAL_G = B.length + GROW.length;
+
+/* ================= Köprüler ================= */
+const glowTex = makeTex(128, 128, (u, v) => Math.pow(Math.max(0, 1 - Math.hypot(u - 0.5, v - 0.5) * 2), 2.2), 'alpha');
+const glowMat = new THREE.SpriteMaterial({
+  map: glowTex, color: 0xffc070, transparent: true, depthWrite: false,
+  blending: THREE.AdditiveBlending, opacity: 0
+});
+const SPR = []; // parlama noktaları {sp, s, size}
+function addGlow(x, y, z, size, s) {
+  const sp = new THREE.Sprite(glowMat); sp.position.set(x, y, z); scene.add(sp);
+  SPR.push({ sp, s, size }); return sp;
+}
+function bar(a, b, th, mat) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const L = dir.length();
+  const m = new THREE.Mesh(new THREE.BoxGeometry(th, L, th), mat);
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return m;
+}
+for (const b of BRIDGES) {
+  const e = edgeX(b.z) + 1.5;
+  const group = new THREE.Group(); scene.add(group);
+  const deck = addMesh(group, new THREE.BoxGeometry(2 * e, 0.9, 2.2), steelMat, 0, 9, b.z);
+  const cables = new THREE.Group(); group.add(cables);
+  const off = halfW(b.z) + 2.6;
+  b.pylons = [];
+  for (const px of [xc(b.z) - off, xc(b.z) + off]) {
+    const p = addMesh(group, new THREE.BoxGeometry(1.2, 18, 1.2).translate(0, 9, 0), steelMat, px, 0.4, b.z);
+    b.pylons.push(p);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), lampMat);
+    lamp.position.set(px, 18.9, b.z); group.add(lamp);
+    for (const f of [0.25, 0.6]) {
+      cables.add(bar(new THREE.Vector3(px, 18.4, b.z), new THREE.Vector3(px * f, 9.5, b.z), 0.14, cableMat));
+    }
+    addGlow(px, 19.2, b.z, 6, b.s + 1.2);
+  }
+  b.group = group; b.deck = deck; b.cables = cables;
+}
+
+/* ================= Vapurlar, gemiler ================= */
+function makeFerry() {
+  const g = new THREE.Group();
+  const navy = new THREE.MeshStandardMaterial({ color: 0x1f3c63, roughness: 0.6 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.6 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.6 });
+  addMesh(g, new THREE.BoxGeometry(2.6, 0.9, 7), navy, 0, 0.45, 0);
+  addMesh(g, new THREE.BoxGeometry(2.62, 0.22, 6.9), red, 0, 0.95, 0);
+  addMesh(g, new THREE.BoxGeometry(2.2, 0.8, 5.2), white, 0, 1.4, 0);
+  addMesh(g, new THREE.BoxGeometry(1.8, 0.7, 3.2), white, 0, 2.2, 0);
+  addMesh(g, new THREE.BoxGeometry(0.6, 0.9, 0.6), red, 0, 2.8, 0);
+  scene.add(g); return g;
+}
+function makeShip() {
+  const g = new THREE.Group();
+  addMesh(g, new THREE.BoxGeometry(3.6, 1.6, 12), new THREE.MeshStandardMaterial({ color: 0x3a3f47, roughness: 0.7 }), 0, 0.8, 0);
+  addMesh(g, new THREE.BoxGeometry(2.4, 2.4, 3), creamMat, 0, 2.9, -3.2);
+  for (let k = 0; k < 6; k++) {
+    const cm = new THREE.MeshStandardMaterial({ color: pick([0xc8102e, 0x2e5ea8, 0xf2c230, 0x2f6b4f, 0xe8e8e8]), roughness: 0.6 });
+    addMesh(g, new THREE.BoxGeometry(2.4, 1.2, 1.2), cm, 0, 2.1, -4 + k * 1.3);
+  }
+  scene.add(g); return g;
+}
+const FERRY = [];
+for (let i = 0; i < 5; i++) FERRY.push({ g: makeFerry(), ph: rnd() * 2, v: 0.022 + rnd() * 0.012 });
+const SHIPS = [];
+for (let i = 0; i < 8; i++) {
+  const R = 88 + rnd() * 16;
+  SHIPS.push({ g: makeShip(), R, a0: rnd() * Math.PI * 2, w: (2.5 + rnd() * 1.5) / R });
+}
+
+/* ================= Arabalar (yol yolları) ================= */
+function makePath(r) {
+  const pts = r.pts.map(([x, z]) => [x, r.y, z]);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
+  return { pts, cum, L: cum[cum.length - 1], loop: r.loop, minT: r.s ? r.s + 1.4 : 0 };
+}
+const PATHS = roadDefs.map(makePath);
+const landPaths = PATHS.filter((p, i) => !roadDefs[i].bridge);
+const bridgePaths = PATHS.filter((p, i) => roadDefs[i].bridge);
+const CARN = 80;
+const CARS = [];
+for (let i = 0; i < CARN; i++) {
+  const onBridge = i % 8 === 7 && bridgePaths.length > 0;
+  const p = onBridge ? pick(bridgePaths) : pick(landPaths);
+  CARS.push({ p, d0: rnd() * 2 * p.L, v: 3 + rnd() * 3, color: hex(pick(CAR_C)), minT: onBridge ? p.minT : 0 });
+}
+const carMesh = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(0.55, 0.7, 1.1).translate(0, 0.35, 0),
+  new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.2 }), CARN
+);
+CARS.forEach((c, i) => carMesh.setColorAt(i, c.color));
+carMesh.instanceColor.needsUpdate = true;
+carMesh.frustumCulled = false;
+scene.add(carMesh);
+
+// Yol üzerinde konum: d mesafesi; döngüsel ya da gidip-gelen
+function pathState(p, d) {
+  let s, dir = 1;
+  if (p.loop) s = ((d % p.L) + p.L) % p.L;
+  else {
+    const k = ((d % (2 * p.L)) + 2 * p.L) % (2 * p.L);
+    if (k <= p.L) s = k; else { s = 2 * p.L - k; dir = -1; }
+  }
+  let lo = 0, hi = p.cum.length - 2;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (p.cum[mid] <= s) lo = mid; else hi = mid - 1; }
+  const a = p.pts[lo], b = p.pts[lo + 1];
+  const segL = p.cum[lo + 1] - p.cum[lo];
+  const k = segL > 0 ? (s - p.cum[lo]) / segL : 0;
+  return [
+    a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k,
+    Math.atan2((b[0] - a[0]) * dir, (b[2] - a[2]) * dir)
+  ];
+}
+
+/* ================= Gece yansımaları (su üstü ışık şeritleri) ================= */
+const streakTex = makeTex(64, 128, (u, v) =>
+  Math.exp(-Math.pow((u - 0.5) * 7, 2)) * Math.exp(-Math.pow((v - 0.5) * 2.0, 2)), 'alpha');
+const streakMat = new THREE.MeshBasicMaterial({
+  map: streakTex, color: 0xffb865, transparent: true, depthWrite: false,
+  blending: THREE.AdditiveBlending, opacity: 0
+});
+const STREAKS = [];
+for (const b of B) {
+  const r = Math.hypot(b.x, b.z), a = Math.atan2(b.z, b.x);
+  const nearWater = (coastR(a) - r) < 5 || (Math.abs(b.x - xc(b.z)) - halfW(b.z)) < 5;
+  if (nearWater && b.h > 3 && STREAKS.length < 150) STREAKS.push({ x: b.x, z: b.z, s: b.s, len: 5 + b.h * 0.15, wid: 1.3 });
+}
+const streakMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), streakMat, Math.max(1, STREAKS.length));
+streakMesh.frustumCulled = false;
+scene.add(streakMesh);
+
+/* ================= Kamera yolu ================= */
+// 0–12 sn: adanın çevresinde yavaş dönüş. 12–20 sn: alçalıp Boğaz'dan, köprünün altından geçiş.
+const CAM_P = [
+  [12, [38.05, 48, -97.9]], [14, [2.8, 22, -66]], [16, [-2.7, 11, -40]],
+  [17.6, [-3.8, 3.2, -22]], [19, [-0.95, 4.5, -4]], [20, [0.95, 7, 4]],
+];
+const CAM_L = [
+  [12, [0, 4, 0]], [14, [-2, 4, -40]], [16, [-3, 4, -20]],
+  [17.6, [-2, 5, 6]], [19, [14, 14, -4]], [20, [34, 28, -6]],
+];
+function catmull(p0, p1, p2, p3, u) {
+  const u2 = u * u, u3 = u2 * u;
+  return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+}
+function spline(keys, t) {
+  let i = 0;
+  while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+  const t0 = keys[i][0], t1 = keys[i + 1][0];
+  const p1 = keys[i][1], p2 = keys[i + 1][1];
+  const p0 = keys[Math.max(0, i - 1)][1], p3 = keys[Math.min(keys.length - 1, i + 2)][1];
+  const u = clamp((t - t0) / (t1 - t0));
+  return [0, 1, 2].map(k => catmull(p0[k], p1[k], p2[k], p3[k], u));
+}
+function camAt(t) {
+  if (t <= 12) {
+    const k = t / 12, th = lerp(-2.6, -1.2, k), H = lerp(62, 48, k);
+    camera.position.set(105 * Math.cos(th), H, 105 * Math.sin(th));
+    camera.lookAt(0, 4, 0);
+  } else {
+    const p = spline(CAM_P, t), l = spline(CAM_L, t);
+    camera.position.set(p[0], p[1], p[2]);
+    camera.lookAt(l[0], l[1], l[2]);
+  }
+}
+
+/* ================= Kare kurucu: __setTime(t) ================= */
+const dummy = new THREE.Object3D();
+const moonDir = new THREE.Vector3(-0.45, 0.75, -0.5).normalize();
+const sunDir = new THREE.Vector3(), lightDir = new THREE.Vector3(), sunCol = new THREE.Color();
+const skyTop = new THREE.Color(), skyHor = new THREE.Color();
+const cnt = {};
+function setTxt(id, v) {
+  const el = cnt[id] || (cnt[id] = document.getElementById(id));
+  if (el.textContent !== v) el.textContent = v;
+}
+const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const POP = [[1923, 690000], [1950, 1100000], [1970, 2900000], [1990, 7300000], [2000, 8800000], [2010, 13300000], [2026, 16300000]];
+const CARP = [[1923, 120], [1950, 2500], [1970, 45000], [1990, 450000], [2000, 800000], [2010, 1900000], [2026, 3000000]];
+function piece(tbl, y) {
+  if (y <= tbl[0][0]) return tbl[0][1];
+  for (let i = 0; i < tbl.length - 1; i++) {
+    const [y0, v0] = tbl[i], [y1, v1] = tbl[i + 1];
+    if (y <= y1) return lerp(v0, v1, (y - y0) / (y1 - y0));
+  }
+  return tbl[tbl.length - 1][1];
+}
+
+function setTime(tIn) {
+  const t = clamp(tIn, 0, DURATION);
+  lastT = t;
+
+  // --- Gün ışığı → gün batımı → gece ---
+  const nightF = smooth(10.9, 13.4, t);
+  const warm = smooth(7.8, 10.3, t) * (1 - smooth(11.8, 13.6, t));
+  const elev = lerp(60, -12, smooth(7.6, 12.6, t)) * Math.PI / 180;
+  const az = lerp(3.4, 4.6, t / DURATION);
+  sunDir.set(Math.cos(elev) * Math.sin(az), Math.sin(elev), Math.cos(elev) * Math.cos(az)).normalize();
+  lightDir.copy(sunDir).lerp(moonDir, nightF).normalize();
+  sun.position.copy(lightDir).multiplyScalar(160);
+  sun.intensity = lerp(2.7 * smooth(-0.18, 0.1, sunDir.y), 0.5, nightF);
+  sunCol.copy(C.sunW).lerp(C.sunOr, warm);
+  sun.color.copy(sunCol).lerp(C.moon, nightF);
+  hemi.intensity = lerp(0.95, 0.3, nightF);
+  hemi.color.copy(C.hemiDay).lerp(C.hemiNight, nightF);
+  hemi.groundColor.copy(C.gndDay).lerp(C.gndNight, nightF);
+
+  skyTop.copy(C.topDay).lerp(C.topNight, nightF).lerp(C.duskTop, warm * 0.35 * (1 - nightF));
+  skyHor.copy(C.horDay).lerp(C.horNight, nightF).lerp(C.sunsetHor, warm * 0.8 * (1 - nightF * 0.6));
+  skyU.uTop.value.copy(skyTop);
+  skyU.uHor.value.copy(skyHor);
+  scene.fog.color.copy(skyHor);
+  waterMat.color.copy(C.seaDay).lerp(C.seaNight, nightF);
+  waterTex.offset.set(t * 0.006, t * 0.004);
+  stars.material.opacity = nightF * 0.9;
+  sunDisk.visible = sunDir.y > -0.03;
+  sunDisk.position.copy(sunDir).multiplyScalar(820);
+  moonDisk.visible = nightF > 0.15;
+  moonDisk.position.copy(moonDir).multiplyScalar(820);
+  NIGHT.value = nightF;
+  glowMat.opacity = nightF * (0.9 + 0.1 * Math.sin(t * 2.3));
+  streakMat.opacity = 0.7 * nightF;
+
+  // --- Kamera ---
+  camAt(t);
+  skyGroup.position.copy(camera.position);
+
+  // --- Binalar (yükselerek kurulur) ---
+  let sumG = 0;
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i];
+    const g = smooth(b.s, b.s + 0.9, t);
+    sumG += g;
+    dummy.position.set(b.x, 0.4, b.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(b.w, Math.max(b.h * g, 0.0001), b.d);
+    dummy.updateMatrix();
+    bMesh.setMatrixAt(i, dummy.matrix);
+  }
+  bMesh.instanceMatrix.needsUpdate = true;
+
+  for (let i = 0; i < TREES.length; i++) {
+    const tr = TREES[i];
+    const g = Math.max(0.0001, smooth(tr.s, tr.s + 1.2, t));
+    dummy.position.set(tr.x, 0.4, tr.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.9, Math.max(tr.h * g, 0.0001), 0.9);
+    dummy.updateMatrix();
+    treeMesh.setMatrixAt(i, dummy.matrix);
+  }
+  treeMesh.instanceMatrix.needsUpdate = true;
+
+  // --- Yollar (önce kurulur) ---
+  for (let i = 0; i < ROADSEG.length; i++) {
+    const r = ROADSEG[i];
+    const g = Math.max(0.0001, smooth(r.s, r.s + 1.2, t));
+    dummy.position.set(r.ax + (r.bx - r.ax) * 0.5 * g, r.y, r.az + (r.bz - r.az) * 0.5 * g);
+    dummy.rotation.set(0, r.ry, 0);
+    dummy.scale.set(1, 1, Math.max(r.len * g, 0.0001));
+    dummy.updateMatrix();
+    roadMesh.setMatrixAt(i, dummy.matrix);
+  }
+  roadMesh.instanceMatrix.needsUpdate = true;
+
+  // --- Arabalar: sayı yılla artar ---
+  const tt = clamp(t / 12);
+  const nCars = Math.round(5 + 75 * Math.pow(tt, 1.4));
+  for (let i = 0; i < CARS.length; i++) {
+    const c = CARS[i];
+    const on = i < nCars && t >= c.minT;
+    if (!on) {
+      dummy.position.set(0, -50, 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(0.0001);
+    } else {
+      const st = pathState(c.p, c.d0 + c.v * t);
+      dummy.position.set(st[0], st[1], st[2]);
+      dummy.rotation.set(0, st[3], 0);
+      dummy.scale.set(1, 1, 1);
+    }
+    dummy.updateMatrix();
+    carMesh.setMatrixAt(i, dummy.matrix);
+  }
+  carMesh.instanceMatrix.needsUpdate = true;
+
+  // --- Anıtlar (camiler, Galata, TV kulesi) ---
+  for (const it of GROW) {
+    const g = smooth(it.s, it.s + it.dur, t);
+    sumG += g;
+    it.o.visible = g > 0.001;
+    it.o.scale.setScalar(Math.max(g, 0.0001));
+  }
+
+  // --- Köprüler ---
+  for (const b of BRIDGES) {
+    const g = smooth(b.s, b.s + 1.4, t);
+    b.group.visible = g > 0.001;
+    b.deck.scale.x = Math.max(g, 0.0001);
+    for (const p of b.pylons) p.scale.y = Math.max(g, 0.0001);
+    b.cables.visible = g > 0.9;
+  }
+
+  // --- Vapurlar: Boğaz'da gidip gelir ---
+  for (const f of FERRY) {
+    const p = (f.ph + t * f.v) % 2;
+    const k = p < 1 ? p : 2 - p;
+    const dirZ = p < 1 ? 1 : -1;
+    const z = lerp(-66, 66, k);
+    const x = xc(z) + dirZ * 1.1;
+    const hx = (xc(z + 0.5) - xc(z - 0.5)) * dirZ, hz = dirZ;
+    f.g.position.set(x, 0.2, z);
+    f.g.rotation.set(0, Math.atan2(hx, hz), 0);
+  }
+  // --- Gemiler: açık denizde çember ---
+  for (const s of SHIPS) {
+    const a = s.a0 + s.w * t;
+    s.g.position.set(Math.cos(a) * s.R, 0, Math.sin(a) * s.R);
+    s.g.rotation.set(0, Math.atan2(-Math.sin(a), Math.cos(a)), 0);
+  }
+
+  // --- Gece parlamaları ---
+  for (const s of SPR) {
+    const g = smooth(s.s, s.s + 1.0, t);
+    s.sp.visible = g > 0.01;
+    s.sp.scale.setScalar(Math.max(s.size * g, 0.0001));
+  }
+  for (let i = 0; i < STREAKS.length; i++) {
+    const s = STREAKS[i];
+    const g = Math.max(0.0001, smooth(s.s, s.s + 0.9, t));
+    dummy.position.set(s.x, 0.6, s.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(s.wid * g, 1, s.len * g);
+    dummy.updateMatrix();
+    streakMesh.setMatrixAt(i, dummy.matrix);
+  }
+  streakMesh.instanceMatrix.needsUpdate = true;
+
+  // --- Sayaçlar (yıl gerçek; nüfus yaklaşık; bina ve araba ölçeklenmiş/kurgusal) ---
+  const yF = 1923 + 103 * clamp(t / 12);
+  setTxt('yil', String(Math.min(2026, Math.floor(yF))));
+  setTxt('nufus', fmt(piece(POP, yF)));
+  setTxt('bina', fmt(60000 + 1040000 * clamp(sumG / TOTAL_G)));
+  setTxt('araba', fmt(piece(CARP, yF)));
+
+  renderer.render(scene, camera);
+}
+
+/* ================= Boyut, döngü, dışa açılan API ================= */
+function fitCamera() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  camera.aspect = aspect;
+  // 3:1 kadrajda dikey FOV 42°; dar pencerede yatay alanı korumak için dikey FOV büyür
+  const base = Math.tan(THREE.MathUtils.degToRad(21));
+  const k = aspect < 3 ? 3 / aspect : 1;
+  camera.fov = Math.min(120, THREE.MathUtils.radToDeg(2 * Math.atan(base * k)));
+  camera.updateProjectionMatrix();
+}
+let lastT = 0;
+fitCamera();
+window.addEventListener('resize', () => { fitCamera(); setTime(lastT); });
+window.__setTime = t => setTime(Number(t) || 0);
+
+if (CAPTURE) {
+  setTime(0);
+} else {
+  const t0 = performance.now();
+  const loop = now => {
+    const t = (now - t0) / 1000;
+    setTime(t);
+    if (t < DURATION) requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

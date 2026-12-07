@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voxel İstanbul</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+</style>
+<script>
+// Kayıt arayüzü: modül yüklenmeden önce de var olsun
+window.__DURATION = 20;
+window.__ready = false;
+window.__pendingT = null;
+window.__setTime = function (t) { window.__pendingT = t; };
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const CAPTURE = new URLSearchParams(location.search).get('capture') === '1';
+const DURATION = 20;
+const SRGB = THREE.SRGBColorSpace;
+
+// ------------------------------------------------------------------ yardımcılar
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const x = clamp((v - a) / (b - a)); return x * x * (3 - 2 * x); };
+const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+const easeOutBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rand = mulberry32(19231029);
+function hash2(x, z) { let h = (Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vnoise(x, z) {
+  const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+  return lerp(lerp(hash2(xi, zi), hash2(xi + 1, zi), u), lerp(hash2(xi, zi + 1), hash2(xi + 1, zi + 1), u), v) * 2 - 1;
+}
+const toLin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+const lin = (r, g, b) => [toLin(r), toLin(g), toLin(b)];
+const pick = arr => arr[Math.floor(rand() * arr.length) % arr.length];
+const jit = (c, a) => { const k = 1 + (rand() - 0.5) * a; return [clamp(c[0] * k), clamp(c[1] * k), clamp(c[2] * k)]; };
+function keyed(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [ta, a] = keys[i], [tb, b] = keys[i + 1];
+    if (t <= tb) {
+      const u = smooth(0, 1, (t - ta) / (tb - ta));
+      return Array.isArray(a) ? a.map((v, j) => lerp(v, b[j], u)) : lerp(a, b, u);
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+function piecewise(keys, x) {
+  if (x <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [xa, a] = keys[i], [xb, b] = keys[i + 1];
+    if (x <= xb) return lerp(a, b, (x - xa) / (xb - xa));
+  }
+  return keys[keys.length - 1][1];
+}
+
+// ------------------------------------------------------------------ zaman çizelgesi
+const T0 = 1.2, T1 = 12, Y0 = 1923, Y1 = 2026;
+const yearAt = t => Y0 + (Y1 - Y0) * clamp((t - T0) / (T1 - T0));
+const tOfYear = y => T0 + (y - Y0) / (Y1 - Y0) * (T1 - T0);
+
+// ------------------------------------------------------------------ harita
+const XMIN = -92, XMAX = 92, ZMIN = -70, ZMAX = 86;
+const GW = XMAX - XMIN + 1, GD = ZMAX - ZMIN + 1, N = GW * GD;
+const idx = (x, z) => (z - ZMIN) * GW + (x - XMIN);
+const inGrid = (x, z) => x >= XMIN && x <= XMAX && z >= ZMIN && z <= ZMAX;
+const cxF = z => 2.5 * Math.sin(z * 0.055) + 1.2 * Math.sin(z * 0.12 + 0.8);   // Boğaz ekseni
+const hwF = z => 5.0 + 1.0 * Math.sin(z * 0.07 + 1.3);                         // Boğaz yarı genişliği
+const GH_Z0 = 30, GH_X0 = cxF(30);
+const ghZ = x => GH_Z0 + (x - GH_X0) * 0.3;                                      // Haliç
+const ghHW = x => 2.4 - 1.2 * clamp((GH_X0 - x) / (GH_X0 + 46));
+const ISLETS = [[38, 73, 3.3], [47, 77, 2.7], [55, 74, 2.2], [30, 78, 1.6]];    // Adalar
+const CAMX0 = 70, CAMZ0 = 4;                                                   // Çamlıca tepesi
+
+function landTest(x, z) {
+  for (const [ix, iz, r] of ISLETS) if ((x - ix) ** 2 + (z - iz) ** 2 < r * r) return true;
+  const ex = x / 88, ez = z / 62;
+  const n = vnoise(x * 0.07 + 3, z * 0.07 - 5) * 0.09 + vnoise(x * 0.19, z * 0.19) * 0.04;
+  if (ex * ex + ez * ez > 1 + n) return false;
+  if (Math.abs(x - cxF(z)) < hwF(z)) return false;
+  if (x < GH_X0 && x > -47 && Math.abs(z - ghZ(x)) < ghHW(x)) return false;
+  return true;
+}
+const LAND = new Uint8Array(N);
+for (let z = ZMIN; z <= ZMAX; z++) for (let x = XMIN; x <= XMAX; x++) LAND[idx(x, z)] = landTest(x, z) ? 1 : 0;
+function bfsFrom(isSrc) {
+  const D = new Int16Array(N).fill(9999), Q = new Int32Array(N); let qh = 0, qt = 0;
+  for (let i = 0; i < N; i++) if (isSrc(i)) { D[i] = 0; Q[qt++] = i; }
+  while (qh < qt) {
+    const i = Q[qh++], x = i % GW, z = (i / GW) | 0, d = D[i] + 1;
+    if (x > 0 && D[i - 1] > d) { D[i - 1] = d; Q[qt++] = i - 1; }
+    if (x < GW - 1 && D[i + 1] > d) { D[i + 1] = d; Q[qt++] = i + 1; }
+    if (z > 0 && D[i - GW] > d) { D[i - GW] = d; Q[qt++] = i - GW; }
+    if (z < GD - 1 && D[i + GW] > d) { D[i + GW] = d; Q[qt++] = i + GW; }
+  }
+  return D;
+}
+const DW = bfsFrom(i => !LAND[i]);       // karadan suya uzaklık
+const DL = bfsFrom(i => LAND[i] === 1);  // sudan karaya uzaklık
+
+const HT = new Int8Array(N);
+for (let z = ZMIN; z <= ZMAX; z++) for (let x = XMIN; x <= XMAX; x++) {
+  const i = idx(x, z); if (!LAND[i]) continue;
+  let h = 1 + Math.max(0, vnoise(x * 0.045 + 11, z * 0.045 + 7)) * 2.6 + Math.max(0, vnoise(x * 0.1 - 3, z * 0.1 + 9)) * 0.8;
+  const dc = Math.hypot(x - CAMX0, z - CAMZ0); h += 7.5 * Math.exp(-dc * dc / (2 * 6.5 * 6.5));
+  if (z < -30) h += clamp((-30 - z) / 22) * 1.6;
+  if (z > 66) h = 1 + Math.max(0, 2 - DW[i] * 0) * 0.3 + (DW[i] > 1 ? 1 : 0);
+  h = Math.min(h, 1 + (DW[i] - 1) * 0.75);
+  HT[i] = Math.max(1, Math.round(h));
+}
+const hAt = (x, z) => { const xi = Math.round(x), zi = Math.round(z); if (!inGrid(xi, zi)) return 0; const i = idx(xi, zi); return LAND[i] ? HT[i] : 0; };
+function findLand(x, z, minD) {
+  for (let r = 0; r < 12; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+    const xx = x + dx, zz = z + dz, i = idx(xx, zz);
+    if (LAND[i] && DW[i] >= minD) return [xx, zz];
+  }
+  return [x, z];
+}
+// Çamlıca zirvesi
+let TVX = CAMX0, TVZ = CAMZ0;
+{ let best = -1; for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const i = idx(CAMX0 + dx, CAMZ0 + dz); if (LAND[i] && HT[i] > best) { best = HT[i]; TVX = CAMX0 + dx; TVZ = CAMZ0 + dz; } } }
+
+const isEU = (x, z) => x < cxF(z);
+const isHist = (x, z) => x < cxF(z) && x > -46 && z > ghZ(x) + 1 && z > 22 && z < 66;
+const CORES = [[-15, 41, 9], [-10, 17, 7], [9, 27, 6], [11, 47, 6], [-4, 5, 3], [5, -4, 2]];
+
+// ayrılmış alanlar (anıtlar, köprü ayakları)
+const RES = new Uint8Array(N);
+const reserveRect = (x0, z0, x1, z1) => { for (let z = Math.floor(z0); z <= Math.ceil(z1); z++) for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) if (inGrid(x, z)) RES[idx(x, z)] = 1; };
+const reserveCircle = (x, z, r) => { for (let zz = Math.floor(z - r); zz <= Math.ceil(z + r); zz++) for (let xx = Math.floor(x - r); xx <= Math.ceil(x + r); xx++) if (inGrid(xx, zz) && (xx - x) ** 2 + (zz - z) ** 2 <= r * r) RES[idx(xx, zz)] = 1; };
+
+const P_AYASOFYA = findLand(-8, 44, 4);
+const P_SULTANAHMET = findLand(-15, 50, 5);
+const P_SULEYMANIYE = findLand(-22, 31, 3);
+const P_YENICAMI = findLand(-10, 33, 2);
+const P_GALATA = findLand(-9, 21, 2);
+reserveRect(P_AYASOFYA[0] - 4.6, P_AYASOFYA[1] - 4.6, P_AYASOFYA[0] + 4.6, P_AYASOFYA[1] + 4.6);
+reserveRect(P_SULTANAHMET[0] - 4.2, P_SULTANAHMET[1] - 9.5, P_SULTANAHMET[0] + 4.2, P_SULTANAHMET[1] + 4.2);
+reserveRect(P_SULEYMANIYE[0] - 4, P_SULEYMANIYE[1] - 4, P_SULEYMANIYE[0] + 4, P_SULEYMANIYE[1] + 9);
+reserveRect(P_YENICAMI[0] - 3.2, P_YENICAMI[1] - 3.2, P_YENICAMI[0] + 3.2, P_YENICAMI[1] + 7);
+reserveCircle(P_GALATA[0], P_GALATA[1], 2.2);
+reserveCircle(TVX, TVZ, 3.2);
+reserveRect(-6.6, ghZ(-5.5) - 4.7, -4.4, ghZ(-5.5) + 4.7);
+const BRIDGES = [{ z: 12, year: 1973, style: 1 }, { z: -15, year: 1988, style: 2 }, { z: -46, year: 2016, style: 3 }];
+for (const b of BRIDGES) { const c = cxF(b.z), h = hwF(b.z); reserveRect(c - h - 9, b.z - 1.6, c + h + 9, b.z + 1.6); }
+
+// kentleşme yılı
+const URB = new Float32Array(N).fill(9999), DCORE = new Float32Array(N);
+for (let z = ZMIN; z <= ZMAX; z++) for (let x = XMIN; x <= XMAX; x++) {
+  const i = idx(x, z); if (!LAND[i]) continue;
+  let d = 1e9, dc = 1e9;
+  for (const [ax, az, r] of CORES) { const q = Math.hypot(x - ax, z - az); d = Math.min(d, q - r); dc = Math.min(dc, q); }
+  DCORE[i] = dc;
+  let y;
+  if (z > 66) y = 1900;
+  else {
+    y = d <= 0 ? 1900 : 1936 + d * 1.12 + vnoise(x * 0.09 + 40, z * 0.09) * 9 + (hash2(x, z) - 0.5) * 6;
+    const ds = Math.abs(x - cxF(z)) - hwF(z);
+    if (ds < 3.5 && z > -44 && z < 60) y = Math.min(y, 1916 + hash2(x + 7, z) * 30 + Math.max(0, -z) * 0.3);
+    if (z < -36 && !(ds < 3.5)) y = hash2(x, z * 3) < 0.8 ? 9999 : Math.max(y, 2010 + hash2(x, z) * 14);
+    if (x < -56 && z < -12) y = 9999;
+    if (Math.hypot(x - TVX, z - TVZ) < 4.5) y = 9999;
+  }
+  URB[i] = y;
+}
+// yollar
+function roadGrid(x, z) {
+  let sp = 6, ox, oz;
+  if (isHist(x, z)) { sp = 5; ox = 2; oz = 1; } else if (isEU(x, z)) { ox = 1; oz = 3; } else { ox = 4; oz = 2; }
+  return (((x - ox) % sp) + sp) % sp === 0 || (((z - oz) % sp) + sp) % sp === 0;
+}
+const ROAD = new Uint8Array(N);
+for (let z = ZMIN; z <= 66; z++) for (let x = XMIN; x <= XMAX; x++) {
+  const i = idx(x, z);
+  if (LAND[i] && !RES[i] && URB[i] < 2026 && roadGrid(x, z)) ROAD[i] = 1;
+}
+// arazi belirme zamanı (ada denizden yükselir)
+const TAPP = new Float32Array(N);
+for (let z = ZMIN; z <= ZMAX; z++) for (let x = XMIN; x <= XMAX; x++) {
+  const i = idx(x, z);
+  TAPP[i] = 0.04 + 0.52 * clamp(Math.hypot(x * 0.9, z) / 110) + hash2(x * 3, z * 5) * 0.12;
+}
+const coreT = i => 0.5 + 0.8 * clamp(DCORE[i] / 16);
+
+// ------------------------------------------------------------------ renderer / sahne
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CAPTURE ? 2 : 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xbfd6ea, 230, 720);
+const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.3, 3000);
+
+const U_NIGHT = { value: 0 }, U_FLOOD = { value: 0 };
+
+// bina malzemesi: pencereler gölgelendiricide üretilir, gece yanar
+function buildingMat(win, glass, warm, rough = 0.85) {
+  const m = new THREE.MeshStandardMaterial({ roughness: rough, metalness: 0.0 });
+  const uWin = { value: new THREE.Vector4(...win) };
+  const uGlass = { value: new THREE.Color().setRGB(...glass, SRGB) };
+  const uWarm = { value: new THREE.Color().setRGB(...warm, SRGB).multiplyScalar(1.15) };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = U_NIGHT; sh.uniforms.uWin = uWin; sh.uniforms.uGlass = uGlass; sh.uniforms.uWarm = uWarm;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBP; varying vec3 vBN; varying float vSeed; varying float vBH;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vec3 isc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+  vBP = position * isc; vBH = isc.y;
+  vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+#else
+  vBP = position; vBH = 1.0; vSeed = 0.0;
+#endif
+  vBN = normal;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vBP; varying vec3 vBN; varying float vSeed; varying float vBH;
+uniform float uNight; uniform vec4 uWin; uniform vec3 uGlass; uniform vec3 uWarm;
+float wHash(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float wSide = 1.0 - step(0.5, abs(vBN.y));
+  float wH = abs(vBN.x) > 0.5 ? vBP.z : vBP.x;
+  vec2 wc = vec2(wH / uWin.x + 0.5, vBP.y / uWin.y - 0.2);
+  vec2 wf = fract(wc); vec2 wi = floor(wc);
+  float win = wSide * step(uWin.z, wf.x) * step(wf.x, 1.0 - uWin.z) * step(0.3, wf.y) * step(wf.y, 0.82);
+  win *= step(uWin.y * 0.5, vBP.y) * step(vBP.y, vBH - uWin.y * 0.25);
+  float wh = wHash(vec3(wi, vSeed * 97.0 + dot(vBN, vec3(1.3, 2.7, 3.1))));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uGlass, win * 0.8);
+  float wLit = win * step(wh, uNight * uWin.w);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  vec3 wCol = mix(uWarm, vec3(0.75, 0.9, 1.15), step(0.82, fract(wh * 7.13)));
+  totalEmissiveRadiance += wLit * wCol * (0.35 + 0.55 * fract(wh * 13.7));`);
+  };
+  m.customProgramCacheKey = () => 'bld-v1';
+  return m;
+}
+function terrainMat() {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vTN; varying float vWY;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  vTN = normal.y;
+#ifdef USE_INSTANCING
+  vWY = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).y;
+#else
+  vWY = (modelMatrix * vec4(transformed, 1.0)).y;
+#endif`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTN; varying float vWY;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float topF = step(0.5, vTN);
+  diffuseColor.rgb *= mix(0.66, 1.0, topF);
+  float uw = 1.0 - smoothstep(-0.2, 0.3, vWY);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.38, 0.26), uw * (1.0 - topF) * 0.75);`);
+  };
+  m.customProgramCacheKey = () => 'terrain-v1';
+  return m;
+}
+function floodMat() {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.0 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFlood = U_FLOOD;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uFlood;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.82, 0.6) * uFlood;');
+  };
+  m.customProgramCacheKey = () => 'flood-v1';
+  return m;
+}
+
+// geometri yardımcıları
+const unitBoxBase = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const unitBox = new THREE.BoxGeometry(1, 1, 1);
+function cbox(w, h, d, x, y, z, col) {
+  const g = new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
+  const c = lin(...col), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = c[0]; a[i * 3 + 1] = c[1]; a[i * 3 + 2] = c[2]; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}
+function makeIM(geo, mat, cap, { cast = true, recv = true } = {}) {
+  const m = new THREE.InstancedMesh(geo, mat, Math.max(1, cap));
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, cap) * 3).fill(1), 3);
+  m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  m.count = 0; m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = recv;
+  scene.add(m);
+  return m;
+}
+function flush(m, n) {
+  m.count = n;
+  m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, Math.max(1, n) * 16); m.instanceMatrix.needsUpdate = true;
+  m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, Math.max(1, n) * 3); m.instanceColor.needsUpdate = true;
+}
+function writeM(M, o, sx, sy, sz, x, y, z) {
+  M[o] = sx; M[o + 1] = 0; M[o + 2] = 0; M[o + 3] = 0;
+  M[o + 4] = 0; M[o + 5] = sy; M[o + 6] = 0; M[o + 7] = 0;
+  M[o + 8] = 0; M[o + 9] = 0; M[o + 10] = sz; M[o + 11] = 0;
+  M[o + 12] = x; M[o + 13] = y; M[o + 14] = z; M[o + 15] = 1;
+}
+
+// ------------------------------------------------------------------ gökyüzü, su, ışıklar
+const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() } };
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 16), new THREE.ShaderMaterial({
+  uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 top, hor, sunCol, sunDir; varying vec3 vD;
+  void main(){ vec3 d = normalize(vD); float h = d.y;
+    vec3 c = mix(hor, top, pow(clamp(h, 0.0, 1.0), 0.5));
+    c = mix(c, hor * 0.6, clamp(-h * 5.0, 0.0, 1.0));
+    float s = max(dot(d, normalize(sunDir)), 0.0);
+    c += sunCol * (pow(s, 1400.0) * 8.0 + pow(s, 14.0) * 0.4 + pow(s, 3.0) * 0.12);
+    gl_FragColor = vec4(c, 1.0); }`
+}));
+sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+
+const starGeo = new THREE.BufferGeometry();
+{
+  const sr = mulberry32(777), a = new Float32Array(1600 * 3);
+  for (let i = 0; i < 1600; i++) {
+    const u = sr() * Math.PI * 2, v = Math.acos(1 - sr() * 0.95), r = 1300;
+    a[i * 3] = Math.sin(v) * Math.cos(u) * r; a[i * 3 + 1] = Math.cos(v) * r; a[i * 3 + 2] = Math.sin(v) * Math.sin(u) * r;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(a, 3));
+}
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+const stars = new THREE.Points(starGeo, starMat); stars.frustumCulled = false; scene.add(stars);
+const moonDir = new THREE.Vector3(0.78, 0.36, -0.5).normalize();
+const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 1.9), fog: false, transparent: true, opacity: 0 }));
+moonMesh.frustumCulled = false; scene.add(moonMesh);
+
+const water = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: 0x1f6f9c, roughness: 0.2, metalness: 0.05, transparent: true, opacity: 0.84 }));
+water.rotation.x = -Math.PI / 2; water.position.y = 0.02; water.receiveShadow = true; scene.add(water);
+const seabed = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshBasicMaterial({ color: 0x123c50 }));
+seabed.rotation.x = -Math.PI / 2; seabed.position.y = -3.2; scene.add(seabed);
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+sun.castShadow = true;
+const SH = CAPTURE ? 4096 : 2048;
+sun.shadow.mapSize.set(SH, SH);
+Object.assign(sun.shadow.camera, { left: -125, right: 125, top: 125, bottom: -125, near: 10, far: 700 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+scene.add(sun, sun.target);
+const moon = new THREE.DirectionalLight(0x8fa6ff, 0); moon.position.set(-120, 240, -160); scene.add(moon);
+const SHADOW_C = new THREE.Vector3(0, 0, 8);
+
+// ------------------------------------------------------------------ arazi
+const terr = [];
+for (let z = ZMIN; z <= ZMAX; z++) for (let x = XMIN; x <= XMAX; x++) {
+  const i = idx(x, z);
+  if (LAND[i]) terr.push(i);
+  else if (DL[i] <= 2 && DL[i] > 0) terr.push(i);
+}
+const TN = terr.length;
+const terrMesh = makeIM(unitBoxBase, terrainMat(), TN, { cast: false, recv: true });
+const TG = new Float32Array(TN * 3), TU = new Float32Array(TN * 3), TUT = new Float32Array(TN), TTOP = new Float32Array(TN), TA = new Float32Array(TN);
+const GRASS = [0.45, 0.63, 0.29], FOREST = [0.27, 0.45, 0.22], SAND = [0.88, 0.81, 0.6], URBAN = [0.63, 0.61, 0.57], HURB = [0.7, 0.63, 0.52];
+for (let k = 0; k < TN; k++) {
+  const i = terr[k], x = i % GW + XMIN, z = ((i / GW) | 0) + ZMIN;
+  TA[k] = TAPP[i];
+  let g, u, ut = 1e9;
+  if (LAND[i]) {
+    TTOP[k] = HT[i];
+    const forest = URB[i] >= 2026 && (z < -36 || (x < -56 && z < -12));
+    g = forest ? FOREST : (DW[i] === 1 && HT[i] === 1 ? SAND : GRASS);
+    g = jit(g, 0.12);
+    u = jit(isHist(x, z) ? HURB : URBAN, 0.08);
+    if (URB[i] < 2026) ut = URB[i] < 1923 ? Math.max(TAPP[i] + 0.35, coreT(i) - 0.15) : tOfYear(Math.max(1923, URB[i] - 1));
+  } else {
+    TTOP[k] = DL[i] === 1 ? -0.55 : -1.3;
+    g = u = DL[i] === 1 ? [0.5, 0.78, 0.72] : [0.3, 0.6, 0.66];
+  }
+  const gl = lin(...g), ul = lin(...u);
+  TG.set(gl, k * 3); TU.set(ul, k * 3); TUT[k] = ut;
+}
+let terrSettled = false;
+function updateTerrain(t) {
+  const M = terrMesh.instanceMatrix.array, C = terrMesh.instanceColor.array;
+  if (!(terrSettled && t >= 1.4)) {
+    for (let k = 0; k < TN; k++) {
+      const i = terr[k], x = i % GW + XMIN, z = ((i / GW) | 0) + ZMIN;
+      const g = easeOutCubic(clamp((t - TA[k]) / 0.38));
+      const hh = (TTOP[k] + 3.2) * g;
+      writeM(M, k * 16, 1, Math.max(hh, 0.0001), 1, x, -3.2, z);
+    }
+    terrMesh.instanceMatrix.needsUpdate = true;
+    terrSettled = t >= 1.4;
+  }
+  for (let k = 0; k < TN; k++) {
+    const u = TUT[k] > 1e8 ? 0 : smooth(TUT[k] - 0.25, TUT[k] + 0.25, t);
+    const o = k * 3;
+    C[o] = TG[o] + (TU[o] - TG[o]) * u; C[o + 1] = TG[o + 1] + (TU[o + 1] - TG[o + 1]) * u; C[o + 2] = TG[o + 2] + (TU[o + 2] - TG[o + 2]) * u;
+  }
+  terrMesh.count = TN;
+  terrMesh.instanceColor.needsUpdate = true;
+}
+
+// ------------------------------------------------------------------ binalar (kayıtlar)
+class BLayer {
+  constructor(geo, mat, items, opts) { this.items = items; this.mesh = makeIM(geo, mat, items.length, opts); }
+  update(t) {
+    const M = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array; let n = 0;
+    for (const it of this.items) {
+      const r = it.r;
+      if (t < r.t0) continue;
+      let k = 1;
+      if (t > r.t1) { k = 1 - (t - r.t1) / 0.22; if (k <= 0) continue; }
+      const g = clamp((t - r.t0) / r.dur);
+      let hv;
+      if (r.step > 0) hv = Math.min(r.H, Math.ceil(g * r.H / r.step - 1e-6) * r.step);
+      else hv = easeOutCubic(g) * r.H;
+      const vis = clamp(hv - it.yo, 0, it.h);
+      if (vis <= 0.001) continue;
+      const sxz = r.pop ? 0.55 + 0.45 * easeOutBack(g) : 1;
+      writeM(M, n * 16, it.w * sxz, vis * k, it.d * sxz, it.x, it.y + it.yo * k, it.z);
+      C[n * 3] = it.c[0]; C[n * 3 + 1] = it.c[1]; C[n * 3 + 2] = it.c[2];
+      n++;
+    }
+    flush(this.mesh, n);
+    return n;
+  }
+}
+const houseItems = [], roofItems = [], aptItems = [], towerItems = [], treeItems = [], roadItems = [], mosqueSmallItems = [];
+const cellRecs = new Array(N);
+const BUILD = new Uint8Array(N);
+const HOUSE_COLS = [[0.95, 0.9, 0.78], [0.9, 0.76, 0.52], [0.93, 0.75, 0.68], [0.8, 0.84, 0.87], [0.97, 0.95, 0.9], [0.86, 0.66, 0.46], [0.88, 0.85, 0.72]];
+const WOOD_COLS = [[0.6, 0.43, 0.3], [0.68, 0.5, 0.36], [0.8, 0.62, 0.42], [0.9, 0.82, 0.66]];
+const APT_COLS = [[0.92, 0.9, 0.85], [0.88, 0.82, 0.7], [0.8, 0.82, 0.84], [0.93, 0.85, 0.74], [0.86, 0.68, 0.58], [0.72, 0.78, 0.84], [0.96, 0.94, 0.9], [0.84, 0.78, 0.68], [0.9, 0.76, 0.6]];
+const NEW_COLS = [[0.94, 0.94, 0.93], [0.8, 0.82, 0.84], [0.7, 0.72, 0.75], [0.9, 0.86, 0.8], [0.62, 0.66, 0.7]];
+const TOWER_COLS = [[0.55, 0.7, 0.82], [0.65, 0.76, 0.84], [0.48, 0.62, 0.72], [0.8, 0.84, 0.87], [0.52, 0.68, 0.68], [0.45, 0.58, 0.72]];
+
+for (let z = ZMIN; z <= ZMAX; z++) for (let x = XMIN; x <= XMAX; x++) {
+  const i = idx(x, z);
+  if (!LAND[i] || RES[i]) continue;
+  const urb = URB[i], pre = urb < 1923, h = HT[i], tc = TAPP[i];
+  if (ROAD[i]) {
+    roadItems.push({ x, z, y: h, t0: pre ? Math.max(tc + 0.32, coreT(i) - 0.2) : tOfYear(Math.max(1923, urb - 2)) });
+    continue;
+  }
+  const islet = z > 66;
+  const park = !islet && urb < 2026 && rand() < 0.035;
+  let firstT = 1e9;
+  const recs = [];
+  const hist = isHist(x, z);
+  if (urb < 2026 && !park && !(islet && rand() > 0.5)) {
+    BUILD[i] = 1;
+    if (!islet && rand() < 0.0045 && urb < 2012) {
+      const r = { t0: pre ? Math.max(tc + 0.35, coreT(i)) : tOfYear(urb + 3), dur: 0.35, step: 0, H: 1, t1: 1e9, pop: true };
+      mosqueSmallItems.push({ x, z, y: h, w: 1, d: 1, h: 1, yo: 0, c: [1, 1, 1], r }); recs.push(r);
+    } else {
+      const newDev = urb > 1986;
+      let houseYear = pre ? 1923 : urb + rand() * 5, houseRec = null;
+      if (!newDev) {
+        const t0 = pre ? Math.max(tc + 0.32, coreT(i) + rand() * 0.25) : tOfYear(houseYear);
+        const hh = 0.5 + rand() * 0.35, w = 0.6 + rand() * 0.22, d = 0.6 + rand() * 0.22;
+        const jx = (rand() - 0.5) * 0.14, jz = (rand() - 0.5) * 0.14;
+        houseRec = { t0, dur: 0.28, step: 0, H: hh + 0.4, t1: 1e9, pop: true };
+        const col = lin(...jit((hist || islet) && rand() < 0.5 ? pick(WOOD_COLS) : pick(HOUSE_COLS), 0.1));
+        const roof = lin(...jit([0.74, 0.34, 0.22], 0.18));
+        houseItems.push({ x: x + jx, z: z + jz, y: h, w, d, h: hh, yo: 0, c: col, r: houseRec });
+        roofItems.push({ x: x + jx, z: z + jz, y: h, w: w + 0.08, d: d + 0.08, h: 0.2, yo: hh, c: roof, r: houseRec });
+        roofItems.push({ x: x + jx, z: z + jz, y: h, w: w * 0.55, d: d * 0.55, h: 0.2, yo: hh + 0.2, c: roof, r: houseRec });
+        recs.push(houseRec);
+      }
+      let aptP = islet ? 0 : hist ? 0.45 : DW[i] === 1 ? 0.18 : 0.86;
+      if (newDev) aptP = 0.96;
+      if (rand() < aptP) {
+        const ay = newDev ? urb + rand() * 4 : Math.max(houseYear + 8 + rand() * 20, 1952 + rand() * 30);
+        if (ay < 2025.6) {
+          const tA = tOfYear(ay);
+          if (houseRec) houseRec.t1 = tA - 0.22;
+          let floors = 3 + Math.floor(rand() * 3);
+          if (!hist) floors += (ay > 1970 ? 1 : 0) + (ay > 1985 ? Math.floor(rand() * 3) : 0) + (ay > 2000 ? Math.floor(rand() * 4) : 0);
+          const fh = 0.36, H = floors * fh;
+          const w = 0.78 + rand() * 0.16, d = 0.78 + rand() * 0.16;
+          const r = { t0: tA, dur: 0.16 + floors * 0.03, step: fh, H, t1: 1e9, pop: false };
+          aptItems.push({ x, z, y: h, w, d, h: H, yo: 0, c: lin(...jit(ay > 2000 ? pick(NEW_COLS) : pick(APT_COLS), 0.08)), r });
+          recs.push(r);
+        }
+      }
+    }
+    for (const r of recs) firstT = Math.min(firstT, r.t0);
+  }
+  cellRecs[i] = recs;
+  // ağaçlar
+  const forest = urb >= 2026 && (z < -36 || (x < -56 && z < -12));
+  const tp = forest ? 0.75 : park ? 1 : islet ? 0.8 : URB[i] >= 2026 ? 0.35 : 0.3;
+  if (rand() < tp) {
+    const s = 0.75 + rand() * 0.45;
+    const tr = { t0: tc + 0.35 + rand() * 0.45, dur: 0.3, step: 0, H: s, t1: firstT - 0.06, pop: true };
+    const gcol = lin(...jit(forest ? [0.28, 0.5, 0.25] : [0.4, 0.62, 0.3], 0.25));
+    treeItems.push({ x: x + (rand() - 0.5) * 0.3, z: z + (rand() - 0.5) * 0.3, y: h, w: s, d: s, h: s, yo: 0, c: gcol, r: tr, cell: i });
+  }
+}
+// gökdelen kümeleri (Levent–Maslak, Ataşehir) ve dağınık rezidanslar
+const TUSED = new Uint8Array(N);
+const towerRecs = [];
+function tryTower(x, z, prob, year, zone) {
+  const cells = [idx(x, z), idx(x + 1, z), idx(x, z + 1), idx(x + 1, z + 1)];
+  for (const c of cells) if (!BUILD[c] || TUSED[c]) return null;
+  if (rand() > prob) return null;
+  const tT = tOfYear(year);
+  let y0 = 0;
+  for (const c of cells) {
+    y0 = Math.max(y0, HT[c]); TUSED[c] = 1;
+    for (const r of cellRecs[c]) { if (r.t0 >= tT - 0.25) r.t0 = 1e9; else r.t1 = Math.min(r.t1, tT - 0.22); }
+  }
+  const Ht = 8 + rand() * 7 + clamp((year - 1992) / 34) * 10;
+  const W = 1.45 + rand() * 0.4, D = 1.45 + rand() * 0.4;
+  const r = { t0: tT, dur: 0.75, step: 0.42, H: Ht, t1: 1e9, pop: false, zone, year };
+  const col = lin(...jit(pick(TOWER_COLS), 0.1));
+  const cx = x + 0.5, cz = z + 0.5;
+  const shape = rand();
+  const items = [];
+  if (shape < 0.45) items.push({ x: cx, z: cz, y: y0, w: W, d: D, h: Ht, yo: 0, c: col, r });
+  else if (shape < 0.8) {
+    items.push({ x: cx, z: cz, y: y0, w: W, d: D, h: Ht * 0.8, yo: 0, c: col, r });
+    items.push({ x: cx, z: cz, y: y0, w: W * 0.68, d: D * 0.68, h: Ht * 0.2, yo: Ht * 0.8, c: col, r });
+  } else {
+    items.push({ x: cx, z: cz, y: y0, w: W, d: D, h: Ht * 0.55, yo: 0, c: col, r });
+    items.push({ x: cx, z: cz, y: y0, w: W * 0.8, d: D * 0.8, h: Ht * 0.3, yo: Ht * 0.55, c: col, r });
+    items.push({ x: cx, z: cz, y: y0, w: W * 0.55, d: D * 0.55, h: Ht * 0.15, yo: Ht * 0.85, c: col, r });
+  }
+  for (const it of items) towerItems.push(it);
+  const rec = { r, items, x: cx, z: cz, y0 };
+  towerRecs.push(rec);
+  return rec;
+}
+const LEV = [-26, -20], ATA = [58, 19];
+for (let z = -36; z <= -6; z += 2) for (let x = -37; x <= -15; x += 2) {
+  const dn = clamp(Math.hypot((x - LEV[0]) / 1.0, (z - LEV[1]) / 1.6) / 13);
+  if (dn >= 1) continue;
+  tryTower(x, z, 0.75 * (1 - 0.55 * dn), 1991 + 35 * Math.pow(rand(), 0.75), 'lev');
+}
+for (let z = ATA[1] - 8; z <= ATA[1] + 8; z += 2) for (let x = ATA[0] - 8; x <= ATA[0] + 8; x += 2) {
+  const dn = Math.hypot(x - ATA[0], z - ATA[1]) / 8.5;
+  if (dn >= 1) continue;
+  tryTower(x, z, 0.7 * (1 - 0.5 * dn), 2004 + 22 * Math.pow(rand(), 0.6), 'ata');
+}
+for (let z = -40; z <= 60; z += 2) for (let x = -86; x <= 86; x += 2) {
+  if (hash2(x * 13, z * 7) < 0.006 && !isHist(x, z)) tryTower(x, z, 1, 2003 + rand() * 22, 'sc');
+}
+// en yüksek Levent kulesi: tepesine anten
+let tallest = null;
+for (const tr of towerRecs) if (tr.r.zone === 'lev' && (!tallest || tr.r.H > tallest.r.H)) tallest = tr;
+
+// ------------------------------------------------------------------ parça setleri (anıtlar, köprüler, ışıklar)
+class PieceSet {
+  constructor() { this.p = []; }
+  add(o) { o.mode = o.mode || 'y'; o.dur = o.dur || 0.2; this.p.push(o); return o; }
+  finalize(mat, opts) { this.mesh = makeIM(unitBox, mat, this.p.length, opts); }
+}
+const structSet = new PieceSet(), lightSet = new PieceSet();
+const _m4 = new THREE.Matrix4(), _p3 = new THREE.Vector3(), _s3 = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+const qz = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a);
+const qx = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a);
+const C = (r, g, b) => lin(r, g, b);
+const STONE = C(0.86, 0.84, 0.78), WALL = C(0.84, 0.82, 0.77), LEAD = C(0.46, 0.52, 0.58), GOLD = C(0.95, 0.78, 0.32), WHITE = C(0.95, 0.95, 0.94);
+const WARM = C(1.0, 0.78, 0.45), RED = C(1.0, 0.08, 0.04);
+
+function landmark(x0, z0, y0, t0, dur) {
+  const ops = [];
+  const S = (x, y, z, w, h, d, c, extra) => ops.push({ set: structSet, o: Object.assign({ x: x0 + x, y: y0 + y, z: z0 + z, w, h, d, c }, extra || {}) });
+  const L = (x, y, z, w, h, d, c, g, extra) => ops.push({ set: lightSet, o: Object.assign({ x: x0 + x, y: y0 + y, z: z0 + z, w, h, d, c, g }, extra || {}) });
+  const done = () => { const n = ops.length; ops.forEach((op, k) => { op.o.t0 = t0 + dur * k / n; op.o.dur = op.o.dur || 0.22; op.set.add(op.o); }); };
+  return { S, L, done };
+}
+function stepDome(S, x, y, z, r, n, c) {
+  for (let i = 0; i < n; i++) { const f = i / n, w = 2 * r * Math.sqrt(1 - f * f); S(x, y + i * r / n, z, w, r / n + 0.01, w, c); }
+  S(x, y + r, z, 0.12, r * 0.35, 0.12, GOLD);
+}
+function minaret(S, L, x, z, h, wall) {
+  S(x, 0.2, z, 0.72, 1.0, 0.72, wall);
+  const seg = (h - 1.0) / 3;
+  for (let j = 0; j < 3; j++) S(x, 1.2 + j * seg, z, 0.42, seg + 0.01, 0.42, WHITE);
+  S(x, 0.2 + h * 0.6, z, 0.74, 0.14, 0.74, wall); L(x, 0.34 + h * 0.6, z, 0.76, 0.07, 0.76, WARM, 'mosque');
+  S(x, 0.2 + h * 0.8, z, 0.68, 0.12, 0.68, wall); L(x, 0.32 + h * 0.8, z, 0.7, 0.07, 0.7, WARM, 'mosque');
+  S(x, 0.2 + h, z, 0.38, 0.45, 0.38, LEAD); S(x, 0.65 + h, z, 0.26, 0.45, 0.26, LEAD); S(x, 1.1 + h, z, 0.13, 0.6, 0.13, LEAD);
+  S(x, 1.7 + h, z, 0.06, 0.35, 0.06, GOLD);
+}
+function mosque(pos, o) {
+  const [x0, z0] = pos, y0 = HT[idx(x0, z0)];
+  const lm = landmark(x0, z0, y0, o.t0, o.dur);
+  const { S, L } = lm, W = o.W, Hh = o.H, R = o.R, wall = o.wall || WALL;
+  S(0, -0.8, 0, W + 1.4, 1.0, W + 1.4, STONE);
+  if (o.court) { const cz = o.court * (W / 2 + W * 0.45); S(0, -0.8, cz, W + 1.0, 1.0, W * 0.95, STONE); }
+  S(0, 0.2, 0, W, Hh / 2, W, wall); S(0, 0.2 + Hh / 2, 0, W, Hh / 2, W, wall);
+  if (o.buttress) for (const sx of [-1, 1]) for (const sz of [-1, 1]) S(sx * (W / 2 + 0.25), 0.2, sz * (W / 4), 0.6, Hh + 0.3, 0.9, wall);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { S(sx * (W / 2 - 0.35), 0.2, sz * (W / 2 - 0.35), 0.75, Hh + 0.5, 0.75, wall); stepDome(S, sx * (W / 2 - 0.35), 0.7 + Hh, sz * (W / 2 - 0.35), 0.38, 2, LEAD); }
+  if (o.semi) {
+    const sides = o.semi === 2 ? [[1, 0], [-1, 0]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const [sx, sz] of sides) stepDome(S, sx * W * 0.3, 0.2 + Hh, sz * W * 0.3, W * 0.22, 3, o.dome || LEAD);
+  }
+  S(0, 0.2 + Hh, 0, R * 1.8, 0.45, R * 1.8, wall);
+  stepDome(S, 0, 0.65 + Hh, 0, R, 5, o.dome || LEAD);
+  L(0, 0.25 + Hh, 0, W + 0.04, 0.12, W + 0.04, WARM, 'mosque');
+  if (o.court) {
+    const cz = o.court * (W / 2 + W * 0.45);
+    S(0, 0.2, cz, W * 0.95, 0.9, W * 0.9, wall);
+    for (let i = -1; i <= 1; i++) for (const e of [-1, 1]) stepDome(S, i * W * 0.3, 1.1, cz + e * W * 0.32, 0.4, 2, LEAD);
+  }
+  for (const [mx, mz] of o.mins) minaret(S, L, mx, mz, o.minH, wall);
+  if (o.mahya) {
+    const [a, b] = o.mahya, hy = 0.2 + o.minH * 0.72;
+    for (let k = 1; k < 18; k++) { const u = k / 18; L(lerp(a[0], b[0], u), hy - Math.sin(u * Math.PI) * 0.9, lerp(a[1], b[1], u), 0.14, 0.14, 0.14, WARM, 'mosque'); }
+  }
+  lm.done();
+}
+// Sultanahmet (6 minare), Ayasofya, Süleymaniye, Yeni Cami
+{
+  const W = 6, f = W / 2 + 0.55, cf = W / 2 + W * 0.9 + 0.2;
+  mosque(P_SULTANAHMET, { W, H: 2.4, R: 2.4, semi: 1, court: -1, minH: 9.5, t0: 0.75, dur: 1.2,
+    mins: [[-f, f], [f, f], [-f, -f + 0.6], [f, -f + 0.6], [-f, -cf], [f, -cf]], mahya: [[-f, -f + 0.6], [f, -f + 0.6]] });
+  const W2 = 6.5, f2 = W2 / 2 + 0.7;
+  mosque(P_AYASOFYA, { W: W2, H: 2.9, R: 2.8, semi: 2, buttress: true, minH: 8.2, t0: 0.65, dur: 1.2, wall: C(0.84, 0.57, 0.47), dome: C(0.5, 0.56, 0.62),
+    mins: [[-f2, -f2], [f2, -f2], [-f2, f2], [f2, f2]] });
+  const W3 = 5.5, f3 = W3 / 2 + 0.5, c3 = W3 / 2 + W3 * 0.9;
+  mosque(P_SULEYMANIYE, { W: W3, H: 2.3, R: 2.3, semi: 2, court: 1, minH: 10, t0: 0.8, dur: 1.1,
+    mins: [[-f3, f3 - 0.4], [f3, f3 - 0.4], [-f3, c3], [f3, c3]] });
+  const W4 = 4.5, c4 = W4 / 2 + W4 * 0.9;
+  mosque(P_YENICAMI, { W: W4, H: 1.9, R: 1.9, semi: 1, court: 1, minH: 7.2, t0: 0.85, dur: 1.0, mins: [[-W4 / 2 - 0.3, c4], [W4 / 2 + 0.3, c4]] });
+}
+// Galata Kulesi
+{
+  const [gx, gz] = P_GALATA, y0 = HT[idx(gx, gz)];
+  const lm = landmark(gx, gz, y0, 0.7, 1.0), { S, L } = lm;
+  const GS = C(0.74, 0.67, 0.56), SL = C(0.3, 0.36, 0.46), Hs = 7.6;
+  S(0, -0.6, 0, 3.2, 0.8, 3.2, STONE);
+  for (let k = 0; k < 4; k++) { S(0, 0.2 + k * Hs / 4, 0, 2.5, Hs / 4 + 0.01, 1.5, GS); S(0, 0.2 + k * Hs / 4, 0, 1.5, Hs / 4 + 0.01, 2.5, GS); S(0, 0.2 + k * Hs / 4, 0, 2.15, Hs / 4 + 0.01, 2.15, GS); }
+  S(0, 0.2 + Hs, 0, 3.0, 0.25, 1.9, GS); S(0, 0.2 + Hs, 0, 1.9, 0.25, 3.0, GS);
+  S(0, 0.45 + Hs, 0, 2.1, 1.1, 1.3, GS); S(0, 0.45 + Hs, 0, 1.3, 1.1, 2.1, GS);
+  L(0, 0.65 + Hs, 0, 2.16, 0.4, 1.36, WARM, 'galata'); L(0, 0.65 + Hs, 0, 1.36, 0.4, 2.16, WARM, 'galata');
+  const cone = [[2.2, 0.45], [1.75, 0.5], [1.3, 0.55], [0.85, 0.6], [0.45, 0.6]];
+  let cy = 1.55 + Hs;
+  for (const [w, h] of cone) { S(0, cy, 0, w, h, w * 0.82, SL); S(0, cy, 0, w * 0.82, h, w, SL); cy += h; }
+  S(0, cy, 0, 0.1, 0.7, 0.1, GOLD);
+  for (let k = 0; k < 4; k++) L(0, 0.6 + k * 1.8, 0, 2.18, 0.1, 2.18, C(1, 0.7, 0.4), 'galata');
+  lm.done();
+}
+// Kız Kulesi
+{
+  const kx = cxF(40) + 3.3, kz = 40;
+  const lm = landmark(kx, kz, 0, 0.9, 0.7), { S, L } = lm;
+  S(0, -0.6, 0, 1.7, 0.9, 1.5, STONE);
+  S(-0.25, 0.3, 0, 1.0, 0.6, 1.0, WHITE);
+  S(0.35, 0.3, 0, 0.62, 1.9, 0.62, WHITE);
+  S(0.35, 2.2, 0, 0.75, 0.25, 0.75, LEAD); S(0.35, 2.45, 0, 0.48, 0.3, 0.48, LEAD); S(0.35, 2.75, 0, 0.22, 0.35, 0.22, LEAD);
+  L(0.35, 1.5, 0, 0.66, 0.35, 0.66, WARM, 'galata');
+  L(0.35, 3.1, 0, 0.14, 0.14, 0.14, RED, 'beacon');
+  lm.done();
+}
+// Galata Köprüsü (Haliç)
+{
+  const bx = -5.5, zc = ghZ(bx), z0 = zc - 3.6, z1 = zc + 3.6;
+  const lm = landmark(bx, 0, 0, 0.9, 0.6), { S, L } = lm;
+  for (let z = z0; z < z1 - 0.01; z += 1) S(0, 0.35, z + 0.5, 1.7, 0.75, 1.02, C(0.55, 0.56, 0.58));
+  for (let z = z0 + 1.5; z < z1 - 1; z += 2) S(0, -0.5, z, 1.2, 0.7, 0.5, STONE);
+  for (let z = z0; z < z1 - 0.01; z += 1) for (const sx of [-1, 1]) L(sx * 0.88, 1.1, z + 0.5, 0.06, 0.07, 0.96, WARM, 'galata');
+  lm.done();
+}
+// Çamlıca TV kulesi (2016–2020)
+const TV = { x: TVX, z: TVZ, y0: HT[idx(TVX, TVZ)] };
+{
+  const t0 = tOfYear(2016) - 0.55, t1 = tOfYear(2020);
+  const lm = landmark(TVX, TVZ, TV.y0, t0, t1 - t0), kS = 0.9;
+  const S = (x, y, z, w, h, d, c) => lm.S(x, y * kS, z, w, h * kS, d, c);
+  const L = (x, y, z, w, h, d, c, g, e) => lm.L(x, y * kS, z, w, h * kS, d, c, g, e);
+  const WT = C(0.93, 0.94, 0.95), GL = C(0.42, 0.62, 0.78);
+  S(0, -0.8, 0, 4.4, 1.6, 4.4, WT);
+  for (let i = 0; i < 6; i++) S(0, 0.8 + i * 2.2, 0, 1.9 - i * 0.06, 2.21, 1.9 - i * 0.06, WT);
+  S(0, 14.0, 0, 1.5, 2.2, 1.5, WT);
+  S(0, 16.2, 0, 3.3, 0.5, 3.3, WT);
+  L(0, 16.7, 0, 3.0, 2.6, 3.0, C(0.35, 0.85, 1.0), 'tv', { day: C(0.3, 0.45, 0.58) });
+  S(0, 19.3, 0, 3.4, 0.5, 3.4, WT);
+  S(0, 19.8, 0, 1.3, 3.0, 1.3, WT);
+  L(0, 22.8, 0, 2.1, 1.0, 2.1, C(0.9, 0.35, 1.0), 'tv', { day: C(0.3, 0.45, 0.58) });
+  S(0, 23.8, 0, 1.0, 0.3, 1.0, WT);
+  S(0, 24.1, 0, 0.55, 3.0, 0.55, WT);
+  S(0, 27.1, 0, 0.3, 2.2, 0.3, C(0.9, 0.3, 0.25));
+  L(0, 29.3, 0, 0.4, 0.4, 0.4, RED, 'beacon');
+  for (let k = 0; k < 6; k++) {
+    const y = 1.0 + k * 2.5;
+    for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) L(sx * 0.98, y, sz * 0.98, sx ? 0.06 : 0.3, 2.0, sz ? 0.06 : 0.3, C(0.75, 0.9, 1.0), 'tv');
+  }
+  L(0, 16.15, 0, 3.36, 0.12, 3.36, C(0.9, 0.35, 1.0), 'tv');
+  L(0, 19.75, 0, 3.46, 0.12, 3.46, C(0.35, 0.85, 1.0), 'tv');
+  lm.done();
+}
+// Levent'in en yüksek kulesine anten
+if (tallest) {
+  const it = tallest.items[tallest.items.length - 1];
+  const top = tallest.y0 + it.yo + it.h;
+  structSet.add({ x: tallest.x, y: top, z: tallest.z, w: 0.16, h: 3.2, d: 0.16, c: C(0.85, 0.85, 0.88), t0: tallest.r.t0 + 0.8, dur: 0.3 });
+  lightSet.add({ x: tallest.x, y: top + 3.2, z: tallest.z, w: 0.22, h: 0.22, d: 0.22, c: RED, g: 'beacon', t0: tallest.r.t0 + 1.0, dur: 0.1 });
+}
+
+// Boğaz köprüleri
+const BRIDGE_INFO = [];
+function bridge(b) {
+  const zb = b.z, c = cxF(zb), hw = hwF(zb), st = b.style;
+  const xw = c - hw - 0.3, xe = c + hw + 0.3, span = xe - xw, ext = 7.5;
+  const tE = tOfYear(b.year), D = 1.15, tS = tE - D;
+  const DY = st === 3 ? 5.4 : 4.8, TH = st === 3 ? 14 : 10.5, ZC = st === 3 ? 1.35 : 0.95, DW_ = st === 3 ? 2.9 : 2.1;
+  const TC = st === 3 ? C(0.7, 0.72, 0.74) : C(0.9, 0.9, 0.88), DC = C(0.3, 0.3, 0.33), CC = C(0.85, 0.85, 0.86);
+  const g = 'b' + st;
+  BRIDGE_INFO.push({ z: zb, x0: xw - ext, x1: xe + ext, y: DY + 0.12, year: b.year, tE });
+  for (const tx of [xw, xe]) {
+    for (const sz of [-1, 1]) {
+      if (st === 3) {
+        const zb0 = zb + sz * 2.3, zt = zb + sz * 0.5, len = Math.hypot(TH, zb0 - zt), ang = Math.atan2(zt - zb0, TH);
+        for (let k = 0; k < 4; k++) {
+          const u0 = k / 4, u1 = (k + 1) / 4, um = (u0 + u1) / 2;
+          structSet.add({ x: tx, y: TH * um, z: lerp(zb0, zt, um), w: 0.6, h: len / 4 + 0.05, d: 0.6, c: TC, q: qx(ang), mode: 'u', t0: tS + D * 0.32 * u0, dur: 0.12 });
+        }
+      } else {
+        for (let k = 0; k < 4; k++) structSet.add({ x: tx, y: k * TH / 4, z: zb + sz * ZC, w: 0.5, h: TH / 4 + 0.02, d: 0.5, c: TC, t0: tS + D * 0.32 * k / 4, dur: 0.12 });
+      }
+      lightSet.add({ x: tx, y: TH + 0.05, z: zb + sz * (st === 3 ? 0.5 : ZC), w: 0.22, h: 0.22, d: 0.22, c: RED, g: 'beacon', t0: tS + D * 0.35, dur: 0.1 });
+    }
+    const beams = st === 3 ? [DY - 0.45, TH * 0.75] : [DY - 0.45, TH * 0.7, TH - 0.4];
+    for (const by of beams) {
+      const half = st === 3 ? lerp(2.3, 0.5, by / TH) : ZC;
+      structSet.add({ x: tx, y: by, z: zb, w: 0.5, h: 0.42, d: half * 2 + 0.5, c: TC, t0: tS + D * 0.32 * by / TH, dur: 0.12 });
+    }
+    if (st === 3) structSet.add({ x: tx, y: TH - 0.8, z: zb, w: 0.7, h: 1.0, d: 1.6, c: TC, t0: tS + D * 0.33, dur: 0.12 });
+    // gece projektörü kuleleri
+    lightSet.add({ x: tx, y: DY + 0.6, z: zb + ZC + 0.32, w: 0.06, h: TH - DY - 1.0, d: 0.06, c: C(0.9, 0.9, 1.0), g, u: (tx - xw + ext) / (span + 2 * ext), t0: tS + D * 0.35 });
+    lightSet.add({ x: tx, y: DY + 0.6, z: zb - ZC - 0.32, w: 0.06, h: TH - DY - 1.0, d: 0.06, c: C(0.9, 0.9, 1.0), g, u: (tx - xw + ext) / (span + 2 * ext), t0: tS + D * 0.35 });
+  }
+  // kablo eğrisi
+  const sag = TH - (DY + 0.8);
+  const cy = x => {
+    if (x >= xw && x <= xe) { const u = (x - xw) / span; return TH - sag * 4 * u * (1 - u); }
+    const u = x < xw ? (xw - x) / ext : (x - xe) / ext;
+    return lerp(TH, DY + 0.35, u) - 1.4 * u * (1 - u);
+  };
+  const cableT = x => {
+    if (x >= xw && x <= xe) return tS + D * (0.36 + 0.22 * Math.min(x - xw, xe - x) / (span / 2));
+    return tS + D * (0.36 + 0.2 * (x < xw ? xw - x : x - xe) / ext);
+  };
+  const xs = [];
+  for (let x = xw - ext; x < xw; x += 0.75) xs.push(x);
+  for (let k = 0; k <= 20; k++) xs.push(xw + span * k / 20);
+  for (let x = xe + 0.75; x <= xe + ext + 0.01; x += 0.75) xs.push(x);
+  for (const sz of [-1, 1]) {
+    const zz = zb + sz * (st === 3 ? 0.5 : ZC);
+    for (let k = 0; k < xs.length - 1; k++) {
+      const xa = xs[k], xb = xs[k + 1], ya = cy(xa), yb = cy(xb);
+      if (st === 3 && (xa < xw || xa >= xe)) continue;
+      const len = Math.hypot(xb - xa, yb - ya), ang = Math.atan2(yb - ya, xb - xa);
+      structSet.add({ x: (xa + xb) / 2, y: (ya + yb) / 2, z: zz, w: len + 0.03, h: 0.11, d: 0.11, c: CC, q: qz(ang), mode: 'u', t0: cableT((xa + xb) / 2), dur: 0.1 });
+      lightSet.add({ x: xa, y: ya + 0.05, z: zz, w: 0.15, h: 0.15, d: 0.15, c: C(0.9, 0.95, 1.0), g, u: (xa - xw + ext) / (span + 2 * ext), t0: cableT(xa) });
+    }
+    for (let x = xw + 0.7; x < xe - 0.5; x += 0.85) {
+      const top = cy(x);
+      if (top - (DY + 0.15) < 0.2) continue;
+      structSet.add({ x, y: DY + 0.15, z: zz, w: 0.05, h: top - (DY + 0.15), d: 0.05, c: CC, t0: cableT(x) + D * 0.08, dur: 0.12 });
+    }
+    if (st === 3) {
+      // eğik askı kabloları (YSS hibrit)
+      for (const tx of [xw, xe]) for (const dir of [-1, 1]) for (let k = 1; k <= 6; k++) {
+        const xd = tx + dir * k * 0.95, yt = TH - 0.4 - k * 0.18, yd = DY + 0.15;
+        const len = Math.hypot(xd - tx, yt - yd), ang = Math.atan2(yt - yd, tx - xd);
+        structSet.add({ x: (tx + xd) / 2, y: (yt + yd) / 2, z: zz, w: len, h: 0.06, d: 0.06, c: CC, q: qz(ang), mode: 'u', t0: tS + D * (0.4 + k * 0.03), dur: 0.1 });
+      }
+    }
+  }
+  // tabliye
+  for (let x = xw - ext; x < xe + ext - 0.01; x += 1) {
+    const xm = x + 0.5;
+    const dt = (xm >= xw && xm <= xe) ? tS + D * (0.5 + 0.48 * Math.min(xm - xw, xe - xm) / (span / 2)) : tS + D * (0.42 + 0.1 * (xm < xw ? xw - xm : xm - xe) / ext);
+    structSet.add({ x: xm, y: DY - 0.3, z: zb, w: 1.02, h: 0.34, d: DW_, c: DC, t0: dt, dur: 0.12, mode: 'u' });
+    for (const sz of [-1, 1]) lightSet.add({ x: xm, y: DY + 0.05, z: zb + sz * (DW_ / 2 + 0.04), w: 0.96, h: 0.07, d: 0.07, c: C(1, 0.85, 0.6), g, u: (xm - xw + ext) / (span + 2 * ext), t0: dt });
+  }
+  for (const px of [xw - ext + 1.2, xw - ext * 0.5, xe + ext * 0.5, xe + ext - 1.2]) structSet.add({ x: px, y: 0, z: zb, w: 0.6, h: DY - 0.3, d: 0.8, c: TC, t0: tS + D * 0.3, dur: 0.15 });
+}
+BRIDGES.forEach(bridge);
+
+structSet.finalize(floodMat());
+lightSet.finalize(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), { cast: false, recv: false });
+
+// ------------------------------------------------------------------ katmanlar
+const winHouse = buildingMat([0.3, 0.34, 0.24, 0.5], [0.22, 0.2, 0.2], [1.0, 0.72, 0.4]);
+const winApt = buildingMat([0.22, 0.36, 0.2, 0.42], [0.17, 0.2, 0.25], [1.0, 0.75, 0.45]);
+const winTower = buildingMat([0.16, 0.26, 0.1, 0.55], [0.22, 0.3, 0.4], [0.95, 0.82, 0.6], 0.45);
+const houseL = new BLayer(unitBoxBase, winHouse, houseItems);
+const roofL = new BLayer(unitBoxBase, new THREE.MeshStandardMaterial({ roughness: 0.85 }), roofItems);
+const aptL = new BLayer(unitBoxBase, winApt, aptItems);
+const towerL = new BLayer(unitBoxBase, winTower, towerItems);
+const treeGeo = mergeGeometries([cbox(0.16, 0.35, 0.16, 0, 0, 0, [0.55, 0.4, 0.3]), cbox(0.72, 0.6, 0.72, 0, 0.3, 0, [1, 1, 1]), cbox(0.44, 0.26, 0.44, 0, 0.9, 0, [1, 1, 1])]);
+const treeL = new BLayer(treeGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), treeItems);
+const mosqueSmallGeo = mergeGeometries([
+  cbox(0.86, 0.5, 0.86, 0, 0, 0, [0.9, 0.88, 0.83]), cbox(0.6, 0.12, 0.6, 0, 0.5, 0, [0.9, 0.88, 0.83]),
+  cbox(0.62, 0.11, 0.62, 0, 0.62, 0, [0.48, 0.54, 0.6]), cbox(0.56, 0.11, 0.56, 0, 0.73, 0, [0.48, 0.54, 0.6]), cbox(0.42, 0.11, 0.42, 0, 0.84, 0, [0.48, 0.54, 0.6]),
+  cbox(0.14, 1.6, 0.14, 0.38, 0, 0.38, [0.96, 0.96, 0.95]), cbox(0.22, 0.05, 0.22, 0.38, 1.15, 0.38, [0.9, 0.88, 0.83]), cbox(0.09, 0.3, 0.09, 0.38, 1.6, 0.38, [0.48, 0.54, 0.6])
+]);
+const mosqueSmallL = new BLayer(mosqueSmallGeo, (() => { const m = floodMat(); m.vertexColors = true; return m; })(), mosqueSmallItems);
+const roadMat = new THREE.MeshStandardMaterial({ roughness: 0.95, color: 0xffffff });
+const roadMesh = makeIM(unitBoxBase, roadMat, roadItems.length, { cast: false, recv: true });
+const ROADC = lin(0.33, 0.33, 0.35), ROADC2 = lin(0.42, 0.41, 0.4);
+function updateRoads(t) {
+  const M = roadMesh.instanceMatrix.array, Cc = roadMesh.instanceColor.array; let n = 0;
+  for (const r of roadItems) {
+    if (t < r.t0) continue;
+    const s = easeOutCubic(clamp((t - r.t0) / 0.25));
+    writeM(M, n * 16, s, 0.07, s, r.x, r.y, r.z);
+    const c = ((r.x + r.z) & 1) ? ROADC : ROADC2;
+    Cc[n * 3] = c[0]; Cc[n * 3 + 1] = c[1]; Cc[n * 3 + 2] = c[2];
+    n++;
+  }
+  flush(roadMesh, n);
+}
+
+function updatePieces(t, L) {
+  {
+    const set = structSet, M = set.mesh.instanceMatrix.array, Cc = set.mesh.instanceColor.array; let n = 0;
+    for (const p of set.p) {
+      if (t < p.t0) continue;
+      const s = easeOutCubic(clamp((t - p.t0) / p.dur));
+      if (s < 0.002) continue;
+      if (p.q) { _p3.set(p.x, p.y, p.z); _s3.set(p.w * s, p.h * s, p.d * s); _m4.compose(_p3, p.q, _s3); _m4.toArray(M, n * 16); }
+      else if (p.mode === 'u') writeM(M, n * 16, p.w * s, p.h * s, p.d * s, p.x, p.y + p.h / 2, p.z);
+      else writeM(M, n * 16, p.w, p.h * s, p.d, p.x, p.y + p.h * s / 2, p.z);
+      Cc[n * 3] = p.c[0]; Cc[n * 3 + 1] = p.c[1]; Cc[n * 3 + 2] = p.c[2];
+      n++;
+    }
+    flush(set.mesh, n);
+  }
+  {
+    const set = lightSet, M = set.mesh.instanceMatrix.array, Cc = set.mesh.instanceColor.array; let n = 0;
+    const tmp = new THREE.Color();
+    for (const p of set.p) {
+      if (t < p.t0) continue;
+      const I = L[p.g] || 0;
+      if (I < 0.003 && !p.day) continue;
+      const s = easeOutCubic(clamp((t - p.t0) / p.dur));
+      if (s < 0.002) continue;
+      writeM(M, n * 16, p.w, p.h * s, p.d, p.x, p.y + p.h * s / 2, p.z);
+      let r = p.c[0], g = p.c[1], b = p.c[2];
+      if (p.g === 'b1') { tmp.setHSL(((p.u || 0) * 0.9 + t * 0.12) % 1, 0.9, 0.6, SRGB); r = tmp.r; g = tmp.g; b = tmp.b; }
+      else if (p.g === 'b3') { tmp.setHSL(0.47 + 0.06 * Math.sin((p.u || 0) * 12 - t * 2.0), 0.75, 0.62, SRGB); r = tmp.r; g = tmp.g; b = tmp.b; }
+      r *= I; g *= I; b *= I;
+      if (p.day) { const dk = 1 - clamp(I / 2); r += p.day[0] * dk; g += p.day[1] * dk; b += p.day[2] * dk; }
+      Cc[n * 3] = r; Cc[n * 3 + 1] = g; Cc[n * 3 + 2] = b;
+      n++;
+    }
+    flush(set.mesh, n);
+  }
+}
+
+// ------------------------------------------------------------------ arabalar
+const segs = [];
+const roadT = new Float32Array(N).fill(1e9);
+for (const r of roadItems) roadT[idx(r.x, r.z)] = r.t0;
+for (let z = ZMIN; z <= ZMAX; z++) {
+  let s = null;
+  for (let x = XMIN; x <= XMAX + 1; x++) {
+    const on = x <= XMAX && ROAD[idx(x, z)];
+    if (on) { if (!s) s = { ax: 0, f: z, a: x, b: x, t: 0 }; s.b = x; s.t = Math.max(s.t, roadT[idx(x, z)]); }
+    else if (s) { if (s.b - s.a >= 6) segs.push(s); s = null; }
+  }
+}
+for (let x = XMIN; x <= XMAX; x++) {
+  let s = null;
+  for (let z = ZMIN; z <= ZMAX + 1; z++) {
+    const on = z <= ZMAX && ROAD[idx(x, z)];
+    if (on) { if (!s) s = { ax: 1, f: x, a: z, b: z, t: 0 }; s.b = z; s.t = Math.max(s.t, roadT[idx(x, z)]); }
+    else if (s) { if (s.b - s.a >= 6) segs.push(s); s = null; }
+  }
+}
+for (const b of BRIDGE_INFO) segs.push({ ax: 0, f: b.z, a: b.x0, b: b.x1, t: b.tE, yFix: b.y, w: 3 });
+segs.sort((p, q) => p.t - q.t);
+const segPre = []; { let acc = 0; for (const s of segs) { acc += (s.b - s.a) * (s.w || 1); segPre.push(acc); } }
+
+const CARS_REAL = [[1923, 1600], [1935, 5200], [1950, 11000], [1960, 26000], [1970, 72000], [1980, 230000], [1990, 560000], [2000, 1250000], [2010, 2050000], [2020, 3050000], [2026, 3450000]];
+const POP_REAL = [[1923, 760000], [1927, 806863], [1935, 883599], [1950, 1166477], [1960, 1882092], [1970, 3019032], [1980, 4741890], [1990, 7195773], [2000, 10018735], [2010, 13255685], [2020, 15462452], [2024, 15701602], [2026, 15790000]];
+const BLD_REAL = [[1923, 72000], [1950, 115000], [1970, 265000], [1984, 480000], [2000, 760000], [2010, 960000], [2020, 1170000], [2026, 1245000]];
+const CAR_CAP = 1500;
+const carCurve = y => Math.sqrt(piecewise(CARS_REAL, y) / 3450000);
+const CAR_COLS = [[0.95, 0.95, 0.95], [0.95, 0.8, 0.1], [0.95, 0.8, 0.1], [0.75, 0.12, 0.1], [0.12, 0.12, 0.14], [0.7, 0.72, 0.75], [0.15, 0.3, 0.6], [0.95, 0.8, 0.1], [0.45, 0.48, 0.5]];
+const cars = [];
+for (let k = 0; k < CAR_CAP; k++) {
+  const frac = (k + 0.5) / CAR_CAP;
+  let yk = Y1; for (let y = Y0; y <= Y1; y += 0.25) if (carCurve(y) >= frac) { yk = y; break; }
+  const tk = tOfYear(yk);
+  let hi = 0; while (hi < segs.length - 1 && segs[hi + 1].t <= tk) hi++;
+  const total = segPre[hi], r = rand() * total;
+  let lo = 0; while (segPre[lo] < r) lo++;
+  const s = segs[lo];
+  cars.push({ s, tAct: Math.max(tk, s.t + 0.25), sp: 2.0 + rand() * 1.8, ph: rand() * 100, dir: rand() < 0.5 ? 1 : -1, c: lin(...pick(CAR_COLS)) });
+}
+const carGeo = mergeGeometries([cbox(1, 0.55, 1, 0, 0, 0, [1, 1, 1]), cbox(0.55, 0.45, 0.86, 0, 0.55, 0, [1, 1, 1])]);
+const carMesh = makeIM(carGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }), CAR_CAP, { cast: false, recv: true });
+const carLightMesh = makeIM(unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), CAR_CAP * 2, { cast: false, recv: false });
+const HEAD = lin(1, 0.92, 0.75), TAIL = lin(1, 0.1, 0.06);
+function updateCars(t, nightCars) {
+  const M = carMesh.instanceMatrix.array, Cc = carMesh.instanceColor.array;
+  const LM = carLightMesh.instanceMatrix.array, LC = carLightMesh.instanceColor.array;
+  let n = 0, nl = 0;
+  for (const c of cars) {
+    if (t < c.tAct) continue;
+    const s = c.s, Ls = s.b - s.a;
+    let d = (c.ph + c.sp * t) % Ls;
+    const along = c.dir > 0 ? s.a + d : s.b - d;
+    let sc = smooth(0, 0.7, d) * smooth(0, 0.7, Ls - d) * smooth(c.tAct, c.tAct + 0.3, t);
+    if (sc < 0.02) continue;
+    let x, z, y;
+    const off = 0.22 * c.dir;
+    if (s.ax === 0) { x = along; z = s.f + off; } else { z = along; x = s.f - off; }
+    if (s.yFix !== undefined) y = s.yFix;
+    else {
+      const a0 = Math.floor(along), u = along - a0;
+      const h0 = s.ax === 0 ? hAt(a0, s.f) : hAt(s.f, a0), h1 = s.ax === 0 ? hAt(a0 + 1, s.f) : hAt(s.f, a0 + 1);
+      y = lerp(h0, h1, smooth(0.35, 0.65, u)) + 0.07;
+    }
+    const lx = 0.5 * sc, ly = 0.24 * sc, lz = 0.28 * sc;
+    if (s.ax === 0) writeM(M, n * 16, lx, ly, lz, x, y, z); else writeM(M, n * 16, lz, ly, lx, x, y, z);
+    Cc[n * 3] = c.c[0]; Cc[n * 3 + 1] = c.c[1]; Cc[n * 3 + 2] = c.c[2];
+    n++;
+    if (nightCars > 0.01) {
+      const fx = s.ax === 0 ? c.dir : 0, fz = s.ax === 1 ? c.dir : 0;
+      for (let e = 0; e < 2; e++) {
+        const sg = e === 0 ? 1 : -1, col = e === 0 ? HEAD : TAIL, I = nightCars * (e === 0 ? 3.0 : 2.2);
+        const px = x + fx * 0.26 * sg, pz = z + fz * 0.26 * sg;
+        if (s.ax === 0) writeM(LM, nl * 16, 0.05, 0.08 * sc, 0.26 * sc, px, y + 0.06, pz); else writeM(LM, nl * 16, 0.26 * sc, 0.08 * sc, 0.05, px, y + 0.06, pz);
+        LC[nl * 3] = col[0] * I; LC[nl * 3 + 1] = col[1] * I; LC[nl * 3 + 2] = col[2] * I;
+        nl++;
+      }
+    }
+  }
+  flush(carMesh, n); flush(carLightMesh, nl);
+  return n;
+}
+
+// ------------------------------------------------------------------ vapurlar ve gemiler
+const isWaterPt = (x, z, m) => { for (const [dx, dz] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const xi = Math.round(x + dx), zi = Math.round(z + dz); if (inGrid(xi, zi) && LAND[idx(xi, zi)]) return false; } return true; };
+const lineWater = (A, B, m) => { const n = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) * 2); for (let k = 0; k <= n; k++) { const u = k / n; if (!isWaterPt(lerp(A[0], B[0], u), lerp(A[1], B[1], u), m)) return false; } return true; };
+const ferryRoutes = [];
+for (const [za, zb] of [[34, 52], [18, 26], [36, 30], [24, 46], [-38, -32], [-4, 1], [-24, -20], [6, 2]]) {
+  let A = [cxF(za) - hwF(za) + 2.0, za], B = [cxF(zb) + hwF(zb) - 2.0, zb];
+  if (!lineWater(A, B, 0.6)) { B = [cxF(za) + hwF(za) - 2.0, za]; if (!lineWater(A, B, 0.5)) continue; }
+  ferryRoutes.push([A, B]);
+}
+{ const A = [cxF(64), 65], B = [34.2, 70.6]; if (lineWater(A, B, 0.8)) ferryRoutes.push([A, B]); }
+
+// --- kamera yolu (ferilerin/gemilerin kameraya çarpmaması için önce hesaplanır)
+function orbit(t) {
+  const u = t / 12;
+  const th = lerp(-0.55, 0.55, u), R = lerp(178, 148, u), h = lerp(100, 54, u);
+  return [Math.sin(th) * R, h, Math.cos(th) * R + 8];
+}
+const ORBIT_T = [0, 2, 6];
+function makeSpline(keys) {
+  const n = keys.length;
+  for (let i = 0; i < n; i++) {
+    const k = keys[i]; if (k.m) continue;
+    if (i === 0) k.m = k.p.map((v, j) => (keys[1].p[j] - v) / (keys[1].t - k.t));
+    else if (i === n - 1) k.m = [0, 0, 0];
+    else { const a = keys[i - 1], b = keys[i + 1]; k.m = k.p.map((v, j) => (b.p[j] - a.p[j]) / (b.t - a.t)); }
+  }
+  return t => {
+    if (t <= keys[0].t) return keys[0].p.slice();
+    if (t >= keys[n - 1].t) return keys[n - 1].p.slice();
+    let i = 0; while (t > keys[i + 1].t) i++;
+    const a = keys[i], b = keys[i + 1], h = b.t - a.t, s = (t - a.t) / h, s2 = s * s, s3 = s2 * s;
+    const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+    return a.p.map((v, j) => h00 * v + h10 * h * a.m[j] + h01 * b.p[j] + h11 * h * b.m[j]);
+  };
+}
+const o12 = orbit(12), o1199 = orbit(11.99);
+const TV_TOP = TV.y0 + 29.5;
+const camPosS = makeSpline([
+  { t: 11, p: orbit(11) },
+  { t: 12, p: o12, m: o12.map((v, j) => (v - o1199[j]) / 0.01) },
+  { t: 14.0, p: [cxF(74) + 6, 12, 74] },
+  { t: 15.0, p: [cxF(57) + 1.6, 4.4, 57] },
+  { t: 16.0, p: [cxF(40) + 0.4, 2.5, 40] },
+  { t: 17.0, p: [cxF(23), 2.1, 23] },
+  { t: 18.0, p: [cxF(6), 2.6, 6] },
+  { t: 19.0, p: [cxF(-4) - 1.0, 8.5, -4] },
+  { t: 20.0, p: [cxF(-10) - 2.5, 19.5, -10] },
+]);
+const camTgtS = makeSpline([
+  { t: 11, p: ORBIT_T.slice() },
+  { t: 12, p: ORBIT_T.slice(), m: [0, 0, 0] },
+  { t: 14.0, p: [cxF(42), 2.5, 42] },
+  { t: 15.0, p: [cxF(30), 3.0, 30] },
+  { t: 16.0, p: [cxF(14), 3.4, 14] },
+  { t: 17.0, p: [cxF(0), 3.8, 0] },
+  { t: 18.0, p: [cxF(-12) + 3, 4.5, -12] },
+  { t: 19.0, p: [34, 12, -2] },
+  { t: 20.0, p: [TV.x, 19.5, TV.z] },
+]);
+const camAt = t => t < 12 ? orbit(t) : camPosS(t);
+const camSamples = []; for (let t = 13; t <= 20.001; t += 0.05) camSamples.push([t, camAt(t)]);
+
+const ferries = [];
+ferryRoutes.forEach(([A, B], k) => {
+  const dist = Math.hypot(B[0] - A[0], B[1] - A[1]), sp = 4.2, travel = dist / sp, dwell = 1.3, P = 2 * (travel + dwell);
+  const yaw = Math.atan2(-(B[1] - A[1]), B[0] - A[0]);
+  const f = { A, B, travel, dwell, P, yaw, ph: 0 };
+  let best = 0, bestD = -1;
+  for (let j = 0; j < 24; j++) {
+    f.ph = P * (j / 24 + rand() * 0.01);
+    let mind = 1e9;
+    for (const [t, p] of camSamples) { if (p[1] > 9) continue; const q = ferryPos(f, t); mind = Math.min(mind, Math.hypot(q[0] - p[0], q[1] - p[2])); }
+    if (mind > bestD) { bestD = mind; best = f.ph; }
+    if (mind > 6) break;
+  }
+  f.ph = best;
+  ferries.push(f);
+});
+function ferryPos(f, t) {
+  let u = ((t + f.ph) % f.P + f.P) % f.P, a;
+  if (u < f.dwell) a = 0; else if (u < f.dwell + f.travel) a = smooth(0, 1, (u - f.dwell) / f.travel); else if (u < 2 * f.dwell + f.travel) a = 1; else a = 1 - smooth(0, 1, (u - 2 * f.dwell - f.travel) / f.travel);
+  const moving = (u >= f.dwell && u < f.dwell + f.travel) || u >= 2 * f.dwell + f.travel;
+  return [lerp(f.A[0], f.B[0], a), lerp(f.A[1], f.B[1], a), moving ? (u < f.dwell + f.travel ? 1 : -1) : 0];
+}
+const ships = [];
+for (let k = 0; k < 8; k++) {
+  const lane = k % 2 === 0 ? -1.6 : 1.6, dir = lane < 0 ? 1 : -1;
+  const s = { lane, dir, z0: rand() * 190 - 95, sp: 2.8 + rand() * 1.2, tAct: k < 3 ? 0.8 : tOfYear(1945 + k * 9), c: lin(...pick([[0.55, 0.16, 0.12], [0.13, 0.19, 0.33], [0.13, 0.13, 0.14], [0.16, 0.34, 0.27], [0.6, 0.35, 0.12]])) };
+  let bestZ = s.z0, bestD = -1;
+  for (let j = 0; j < 30; j++) {
+    s.z0 = -95 + ((bestZ + 95 + j * 6.33) % 190);
+    let mind = 1e9;
+    for (const [t, p] of camSamples) { if (p[1] > 10) continue; const q = shipPos(s, t); mind = Math.min(mind, Math.hypot(q[0] - p[0], q[2] - p[2])); }
+    if (mind > bestD) { bestD = mind; s.best = s.z0; }
+    if (mind > 11) break;
+  }
+  s.z0 = s.best;
+  ships.push(s);
+}
+function shipPos(s, t) {
+  let z = s.z0 + s.dir * s.sp * t; z = ((z + 95) % 190 + 190) % 190 - 95;
+  const x = cxF(z) + s.lane;
+  const dx = (cxF(z + 0.5) - cxF(z - 0.5)) * s.dir;
+  return [x, 0, z, Math.atan2(-s.dir, dx)];
+}
+// şablonlar
+const ferryGeo = mergeGeometries([
+  cbox(3.2, 0.55, 1.05, 0, -0.15, 0, [0.96, 0.96, 0.94]), cbox(3.22, 0.18, 1.07, 0, -0.15, 0, [0.1, 0.13, 0.22]),
+  cbox(2.7, 0.45, 0.9, 0, 0.4, 0, [0.97, 0.97, 0.95]), cbox(1.6, 0.35, 0.72, 0, 0.85, 0, [0.97, 0.97, 0.95]),
+  cbox(0.3, 0.5, 0.3, 0.15, 1.2, 0, [0.08, 0.08, 0.08]), cbox(0.32, 0.08, 0.32, 0.15, 1.5, 0, [0.95, 0.85, 0.2])
+]);
+const ferryLightGeo = mergeGeometries([cbox(2.72, 0.14, 0.92, 0, 0.56, 0, [1, 1, 1]), cbox(1.62, 0.1, 0.74, 0, 0.98, 0, [1, 1, 1])]);
+const shipHullGeo = mergeGeometries([cbox(6.0, 0.85, 1.3, 0, -0.25, 0, [1, 1, 1]), cbox(0.8, 0.85, 0.85, 3.3, -0.25, 0, [1, 1, 1])]);
+const CONT = [[0.75, 0.2, 0.15], [0.15, 0.35, 0.65], [0.2, 0.55, 0.3], [0.9, 0.55, 0.15], [0.6, 0.6, 0.62], [0.85, 0.75, 0.2]];
+const shipTopParts = [cbox(1.1, 1.3, 1.15, -2.3, 0.6, 0, [0.95, 0.95, 0.93]), cbox(0.4, 0.6, 0.4, -2.65, 1.9, 0, [0.1, 0.1, 0.1]), cbox(0.08, 0.9, 0.08, 2.9, 0.6, 0, [0.9, 0.9, 0.9])];
+{ const cr = mulberry32(55); for (let i = 0; i < 4; i++) for (let row = 0; row < 2; row++) shipTopParts.push(cbox(1.0, 0.45, 1.15, -1.2 + i * 1.1, 0.6 + row * 0.47, 0, CONT[Math.floor(cr() * CONT.length)])); }
+const shipTopGeo = mergeGeometries(shipTopParts);
+const shipLightGeo = mergeGeometries([cbox(1.12, 0.16, 1.17, -2.3, 1.55, 0, [1, 1, 1]), cbox(0.16, 0.16, 0.16, 2.9, 1.5, 0, [1, 1, 1])]);
+const wakeGeo = new THREE.BufferGeometry();
+wakeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, -0.5, 0, 0, 0.5, -1, 0, 0]), 3));
+wakeGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array([1, 1, 1, 1, 1, 1, 0, 0, 0]), 3));
+const NF = ferries.length, NS = ships.length;
+const ferryMesh = makeIM(ferryGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), NF);
+const ferryLights = makeIM(ferryLightGeo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), NF, { cast: false, recv: false });
+const shipHull = makeIM(shipHullGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), NS);
+const shipTop = makeIM(shipTopGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), NS);
+const shipLights = makeIM(shipLightGeo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), NS, { cast: false, recv: false });
+const wakeMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+const wakeMesh = makeIM(wakeGeo, wakeMat, NF + NS, { cast: false, recv: false });
+const _q2 = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0);
+function setIM(mesh, n, x, y, z, yaw, sx, sy, sz, col) {
+  _q2.setFromAxisAngle(YAX, yaw); _p3.set(x, y, z); _s3.set(sx, sy, sz); _m4.compose(_p3, _q2, _s3);
+  _m4.toArray(mesh.instanceMatrix.array, n * 16);
+  const a = mesh.instanceColor.array; a[n * 3] = col[0]; a[n * 3 + 1] = col[1]; a[n * 3 + 2] = col[2];
+}
+const ONE = [1, 1, 1];
+function updateBoats(t, nightI, dayI) {
+  let nf = 0, nl = 0, nw = 0;
+  const lc = [WARM[0] * nightI, WARM[1] * nightI, WARM[2] * nightI];
+  const wk = 0.35 * dayI + 0.12;
+  for (const f of ferries) {
+    const [x, z, mv] = ferryPos(f, t);
+    const sc = smooth(0.3, 0.9, t);
+    if (sc < 0.01) continue;
+    const bob = Math.sin(t * 2 + f.ph) * 0.03;
+    setIM(ferryMesh, nf, x, 0.12 + bob, z, f.yaw, sc, sc, sc, ONE);
+    if (nightI > 0.01) setIM(ferryLights, nl++, x, 0.12 + bob, z, f.yaw, sc, sc, sc, lc);
+    nf++;
+    if (mv !== 0) { const yw = f.yaw + (mv < 0 ? Math.PI : 0); const bx = Math.cos(yw), bz = -Math.sin(yw); setIM(wakeMesh, nw++, x - bx * 1.5, 0.06, z - bz * 1.5, yw, 4.5, 1, 1.3, [wk, wk, wk]); }
+  }
+  flush(ferryMesh, nf); flush(ferryLights, nl);
+  let ns = 0, nsl = 0;
+  for (const s of ships) {
+    if (t < s.tAct) continue;
+    const [x, , z, yaw] = shipPos(s, t);
+    const sc = Math.min(smooth(s.tAct, s.tAct + 0.4, t), smooth(95, 80, Math.abs(z)));
+    if (sc < 0.01) continue;
+    setIM(shipHull, ns, x, 0.1, z, yaw, sc, sc, sc, s.c);
+    setIM(shipTop, ns, x, 0.1, z, yaw, sc, sc, sc, ONE);
+    if (nightI > 0.01) setIM(shipLights, nsl++, x, 0.1, z, yaw, sc, sc, sc, lc);
+    const bx = Math.cos(yaw), bz = -Math.sin(yaw);
+    setIM(wakeMesh, nw++, x - bx * 3.0, 0.06, z - bz * 3.0, yaw, 7 * sc, 1, 1.6 * sc, [wk, wk, wk]);
+    ns++;
+  }
+  flush(shipHull, ns); flush(shipTop, ns); flush(shipLights, nsl); flush(wakeMesh, nw);
+}
+
+// ------------------------------------------------------------------ sayaç paneli (WebGL içinde çizilir, kayıtta da görünür)
+const hudCanvas = document.createElement('canvas');
+const hctx = hudCanvas.getContext('2d');
+const hudTex = new THREE.CanvasTexture(hudCanvas);
+hudTex.colorSpace = SRGB; hudTex.minFilter = THREE.LinearFilter; hudTex.magFilter = THREE.LinearFilter; hudTex.generateMipmaps = false;
+const hudMat = new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+const hudMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), hudMat);
+const hudScene = new THREE.Scene(); hudScene.add(hudMesh);
+const hudCam = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+const hud = { pw: 0, ph: 0, key: '' };
+const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function layoutHUD(W, H) {
+  const ph = Math.round(clamp(H * 0.25, 78, 150)), pw = Math.round(ph * 1.42), m = Math.round(Math.max(8, H * 0.035));
+  hud.pw = pw; hud.ph = ph; hud.key = '';
+  hudCam.left = 0; hudCam.right = W; hudCam.top = H; hudCam.bottom = 0; hudCam.updateProjectionMatrix();
+  hudMesh.scale.set(pw, ph, 1); hudMesh.position.set(m + pw / 2, H - m - ph / 2, 0);
+}
+function drawHUD(rows) {
+  const key = rows.map(r => r[1]).join('|');
+  if (key === hud.key) return;
+  hud.key = key;
+  const dpr = renderer.getPixelRatio(), pw = hud.pw, ph = hud.ph;
+  const cw = Math.round(pw * dpr), ch = Math.round(ph * dpr);
+  if (hudCanvas.width !== cw || hudCanvas.height !== ch) { hudCanvas.width = cw; hudCanvas.height = ch; hudTex.dispose(); }
+  const g = hctx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, pw, ph);
+  const rr = ph * 0.09;
+  g.beginPath(); g.moveTo(rr, 0); g.arcTo(pw, 0, pw, ph, rr); g.arcTo(pw, ph, 0, ph, rr); g.arcTo(0, ph, 0, 0, rr); g.arcTo(0, 0, pw, 0, rr); g.closePath();
+  g.fillStyle = 'rgba(8,12,22,0.62)'; g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 1; g.stroke();
+  const pad = ph * 0.1, rowH = (ph - pad * 2) / 4;
+  rows.forEach(([lab, val], k) => {
+    const yc = pad + rowH * (k + 0.5);
+    g.textBaseline = 'middle';
+    g.font = `600 ${Math.round(rowH * 0.36)}px "Segoe UI", system-ui, -apple-system, Arial, sans-serif`;
+    g.fillStyle = 'rgba(170,192,220,0.92)'; g.textAlign = 'left';
+    g.fillText(lab, pad * 1.1, yc + rowH * 0.02);
+    let fs = rowH * 0.56;
+    g.font = `700 ${Math.round(fs)}px Consolas, "SF Mono", "Menlo", ui-monospace, monospace`;
+    const maxW = pw - pad * 2.2 - rowH * 1.55;
+    const w = g.measureText(val).width;
+    if (w > maxW) { fs *= maxW / w; g.font = `700 ${Math.round(fs)}px Consolas, "SF Mono", "Menlo", ui-monospace, monospace`; }
+    g.fillStyle = k === 0 ? '#ffd27a' : '#ffffff'; g.textAlign = 'right';
+    g.fillText(val, pw - pad * 1.1, yc + rowH * 0.03);
+  });
+  hudTex.needsUpdate = true;
+}
+
+// ------------------------------------------------------------------ son işleme
+const rtSize = new THREE.Vector2(); renderer.getDrawingBufferSize(rtSize);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(rtSize.x, rtSize.y, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.3, 0.55, 1.0);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function resize() {
+  const W = window.innerWidth, H = window.innerHeight;
+  renderer.setSize(W, H);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(W, H);
+  camera.aspect = W / H;
+  const hf = 70 * Math.PI / 180;
+  camera.fov = clamp(2 * Math.atan(Math.tan(hf / 2) / camera.aspect) * 180 / Math.PI, 20, 62);
+  camera.updateProjectionMatrix();
+  layoutHUD(W, H);
+}
+window.addEventListener('resize', () => { resize(); if (lastT !== null) setTime(lastT); });
+resize();
+
+// ------------------------------------------------------------------ ortam anahtarları
+const K = {
+  el: [[0, 52], [6, 42], [9, 28], [11, 13], [12.4, 2], [13.3, -6], [15, -20]],
+  az: [[0, -25], [12.5, -78], [20, -90]],
+  top: [[0, [0.25, 0.5, 0.85]], [9, [0.28, 0.48, 0.8]], [11.5, [0.22, 0.3, 0.55]], [12.8, [0.1, 0.12, 0.28]], [14, [0.012, 0.02, 0.06]]],
+  hor: [[0, [0.72, 0.84, 0.95]], [9, [0.86, 0.83, 0.76]], [11.2, [1.0, 0.62, 0.35]], [12.4, [0.85, 0.38, 0.25]], [13.3, [0.22, 0.15, 0.26]], [14.5, [0.035, 0.05, 0.11]]],
+  sunCol: [[0, [1, 0.97, 0.9]], [8, [1, 0.92, 0.8]], [10.5, [1, 0.75, 0.48]], [11.8, [1, 0.5, 0.25]], [12.5, [0.9, 0.3, 0.15]]],
+  sunI: [[0, 2.7], [9, 2.5], [11.4, 2.3], [12.3, 1.0], [13.0, 0]],
+  hemiI: [[0, 1.0], [10, 0.9], [12, 0.75], [13.5, 0.4], [20, 0.36]],
+  hemiS: [[0, [0.65, 0.78, 1.0]], [10.5, [0.85, 0.72, 0.65]], [12.5, [0.45, 0.35, 0.5]], [14, [0.24, 0.3, 0.55]]],
+  hemiG: [[0, [0.42, 0.38, 0.3]], [12, [0.3, 0.22, 0.2]], [14, [0.07, 0.08, 0.12]]],
+  water: [[0, [0.2, 0.55, 0.74]], [10, [0.2, 0.47, 0.64]], [12, [0.24, 0.28, 0.4]], [13.5, [0.06, 0.1, 0.18]]],
+};
+const DEG = Math.PI / 180, sunDir = new THREE.Vector3();
+function updateEnv(t) {
+  const el = keyed(K.el, t) * DEG, az = keyed(K.az, t) * DEG;
+  sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+  sun.position.copy(sunDir).multiplyScalar(320).add(SHADOW_C); sun.target.position.copy(SHADOW_C); sun.target.updateMatrixWorld();
+  const sc = keyed(K.sunCol, t); sun.color.setRGB(sc[0], sc[1], sc[2], SRGB); sun.intensity = keyed(K.sunI, t);
+  hemi.intensity = keyed(K.hemiI, t);
+  const hs = keyed(K.hemiS, t), hg = keyed(K.hemiG, t);
+  hemi.color.setRGB(hs[0], hs[1], hs[2], SRGB); hemi.groundColor.setRGB(hg[0], hg[1], hg[2], SRGB);
+  const night = smooth(11.8, 13.8, t);
+  moon.intensity = night * 0.6;
+  const top = keyed(K.top, t), hor = keyed(K.hor, t);
+  skyU.top.value.setRGB(top[0], top[1], top[2], SRGB); skyU.hor.value.setRGB(hor[0], hor[1], hor[2], SRGB);
+  skyU.sunDir.value.copy(sunDir);
+  const vis = smooth(-5, 1, keyed(K.el, t));
+  skyU.sunCol.value.setRGB(sc[0] * vis, sc[1] * vis * 0.9, sc[2] * vis * 0.8, SRGB);
+  scene.fog.color.setRGB(hor[0], hor[1], hor[2], SRGB);
+  const wc = keyed(K.water, t); water.material.color.setRGB(wc[0], wc[1], wc[2], SRGB);
+  water.material.emissive.setRGB(lerp(hor[0], top[0], 0.5), lerp(hor[1], top[1], 0.5), lerp(hor[2], top[2], 0.5), SRGB).multiplyScalar(0.22);
+  starMat.opacity = smooth(12.6, 14.2, t) * 0.9;
+  moonMesh.material.opacity = smooth(12.4, 13.8, t);
+  U_NIGHT.value = smooth(11.5, 13.6, t);
+  U_FLOOD.value = smooth(12.0, 13.2, t) * 0.24;
+  roadMat.emissive.setRGB(1.0, 0.62, 0.3).multiplyScalar(0.1 * smooth(12.2, 13.8, t));
+  renderer.toneMappingExposure = lerp(1.0, 1.05, night);
+  bloom.strength = lerp(0.14, 0.55, night);
+  bloom.threshold = lerp(1.05, 0.88, night);
+  bloom.radius = lerp(0.35, 0.45, night);
+  return night;
+}
+
+// ------------------------------------------------------------------ kare
+const _cp = new THREE.Vector3(), _ct = new THREE.Vector3();
+let lastT = null;
+const stats = { cars: 0, buildings: 0 };
+function update(t) {
+  const night = updateEnv(t);
+  updateTerrain(t);
+  updateRoads(t);
+  const nb = houseL.update(t) + aptL.update(t) + towerL.update(t) + mosqueSmallL.update(t);
+  roofL.update(t); treeL.update(t);
+  stats.buildings = nb;
+  const L = {
+    mosque: smooth(12.0, 12.7, t) * 2.0,
+    galata: smooth(12.1, 12.8, t) * 2.6,
+    b1: smooth(12.2, 12.9, t) * 2.6, b2: smooth(12.35, 13.0, t) * 2.4, b3: smooth(12.5, 13.1, t) * 2.6,
+    tv: smooth(12.6, 13.2, t) * 3.2,
+    beacon: smooth(12.0, 12.5, t) * (((t * 0.9) % 1) < 0.45 ? 4.0 : 0.5),
+  };
+  updatePieces(t, L);
+  stats.cars = updateCars(t, smooth(11.8, 13.0, t));
+  updateBoats(t, smooth(12.0, 13.0, t) * 1.3, 1 - night);
+  // kamera
+  const p = camAt(t), q = t < 12 ? ORBIT_T : camTgtS(t);
+  _cp.set(p[0], Math.max(p[1], 1.3), p[2]); _ct.set(q[0], q[1], q[2]);
+  camera.position.copy(_cp); camera.lookAt(_ct);
+  sky.position.copy(_cp); stars.position.copy(_cp);
+  moonMesh.position.copy(moonDir).multiplyScalar(1100).add(_cp);
+  // sayaç
+  const y = yearAt(t);
+  drawHUD([['YIL', String(Math.floor(y + 1e-6))], ['NÜFUS', fmt(piecewise(POP_REAL, y))], ['BİNA', fmt(piecewise(BLD_REAL, y))], ['ARABA', fmt(piecewise(CARS_REAL, y))]]);
+}
+function render() {
+  composer.render();
+  renderer.autoClear = false;
+  renderer.render(hudScene, hudCam);
+  renderer.autoClear = true;
+}
+function setTime(t) {
+  t = clamp(Number(t) || 0, 0, DURATION);
+  lastT = t;
+  update(t);
+  render();
+}
+window.__DURATION = DURATION;
+window.__setTime = setTime;
+window.__stats = stats;
+window.__ready = true;
+
+if (CAPTURE) {
+  setTime(window.__pendingT ?? 0);
+} else {
+  if (window.__pendingT !== null) setTime(window.__pendingT);
+  let start = performance.now();
+  const loop = (now) => {
+    let t = (now - start) / 1000;
+    if (t > DURATION + 3) { start = now; t = 0; }
+    setTime(Math.min(t, DURATION));
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
