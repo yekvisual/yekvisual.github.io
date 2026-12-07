@@ -20,6 +20,7 @@ kaynaklar:
   - { ad: "Vivix: W1.2 video üretimi belgesi (fiyat ve sınırlar)", url: "https://docs.vivix.ai/video-generation/w-video-generation" }
   - { ad: "Vivix: sürüm notları", url: "https://docs.vivix.ai/overview/changelog" }
   - { ad: "Vivix: fiyat sayfası", url: "https://vivix.ai/pricing" }
+  - { ad: "Videonun Reels gönderisi", url: "https://www.instagram.com/reel/DgpzNZgSwWn/" }
   - { ad: "Geçen haftaki Reels: MAGI-2 ve Seedance 2.5", url: "https://www.instagram.com/reel/DgP5BP6TDfc/" }
 ---
 

@@ -16,7 +16,7 @@ Vivix W1.2, Vivix'in video modeli. 24 Kasım 2026'da çıkan 1.2 sürümüyle 10
 
 İki iş yaptık:
 
-- [MAGI-2 rehberindeki](/bilmeniz-gerekenler/magi-2-video-duzenleme/) altı düzenlemeyi (mekân, hava, kıyafet, efekt, ışık, nesne) aynı kliplerle Vivix'te de ürettik. [Kıyas videosunda](/gundem/2026/12/vivix-w1-2-kiyas/) üstte Vivix, ortada MAGI-2, altta Seedance 2.5 duruyor.
+- [MAGI-2 rehberindeki](/bilmeniz-gerekenler/magi-2-video-duzenleme/) altı düzenlemeyi (mekân, hava, kıyafet, efekt, ışık, nesne) aynı kliplerle Vivix'te de ürettik. [Kıyas videosunda](/gundem/2026/12/vivix-w1-2-kiyas/) üstte Vivix, ortada MAGI-2, altta Seedance 2.5 duruyor. Videoyu [Instagram'da](https://www.instagram.com/reel/DgpzNZgSwWn/) da izleyebilirsiniz.
 - Aynı videonun açılış ve kapanışındaki konuşmayı da Vivix'ten geçirdik. Açılışta arka plan ve kıyafet sekiz saniyede altı kez değişiyor; kapanışta yalnız arka plan değişiyor.
 
 Vivix kliplerinin hepsini deneme kredisiyle, ödeme yapmadan ürettik.
