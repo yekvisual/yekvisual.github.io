@@ -1,0 +1,122 @@
+---
+// Ana sayfadaki Stil Atlası tanıtımı. Atlas ayrı sitede: stil.yeklab.com.tr (kaynak: ~/Desktop/yeklab-stil-atlasi.nosync).
+const ATLAS = 'https://stil.yeklab.com.tr';
+const stiller = [
+  { ad: 'Ebru', slug: 'ebru', dosya: 'yunus_077-ebru' },
+  { ad: 'İznik çinisi', slug: 'iznik-cinisi', dosya: 'yunus_079-iznik-cinisi' },
+  { ad: 'Ukiyo-e', slug: 'ukiyo-e', dosya: 'yunus_029-ukiyo-e' },
+  { ad: 'Vitray', slug: 'vitray', dosya: 'yunus_020-vitray' },
+  { ad: 'Piksel art', slug: 'piksel-art', dosya: 'yunus_012-piksel-art' },
+  { ad: 'Synthwave', slug: 'synthwave', dosya: 'yunus_149-synthwave' },
+];
+---
+
+<section class="container section" id="stil-atlasi">
+  <div class="section-head">
+    <div>
+      <p class="kicker kicker-accent">Stil Atlası</p>
+      <h2>Aynı yunus, 213 farklı stilde</h2>
+    </div>
+    <a href={`${ATLAS}/`} class="more">213 stilin tamamı →</a>
+  </div>
+  <p class="atlas-giris">
+    Ebru, çini, vitray, piksel, gravür… Kodla, kredi harcamadan canlandırılabilen 213 animasyon stili. Her stilin tarifi,
+    örnek videosu ve Claude Code'a yapıştırılacak hazır promptu var.
+  </p>
+  <div class="atlas-seridi">
+    {stiller.map((s) => (
+      <a href={`${ATLAS}/${s.slug}/`} class="atlas-karo">
+        <span class="atlas-medya">
+          <img src={`${ATLAS}/k/${s.dosya}.jpg`} alt="" loading="lazy" decoding="async" />
+          <video data-src={`${ATLAS}/v/${s.dosya}.mp4`} muted loop playsinline preload="none" aria-hidden="true"></video>
+        </span>
+        <span class="atlas-ad">{s.ad}</span>
+      </a>
+    ))}
+  </div>
+</section>
+
+<script>
+  // Videolar ekrana girince yüklenir ve oynar, çıkınca durur.
+  const videolar = document.querySelectorAll<HTMLVideoElement>('.atlas-seridi video');
+  const gozcu = new IntersectionObserver(
+    (es) => {
+      for (const e of es) {
+        const v = e.target as HTMLVideoElement;
+        if (e.isIntersecting) {
+          if (!v.src && v.dataset.src) v.src = v.dataset.src;
+          v.play().catch(() => {});
+        } else if (!v.paused) v.pause();
+      }
+    },
+    { rootMargin: '200px' },
+  );
+  videolar.forEach((v) => {
+    v.addEventListener('loadeddata', () => v.classList.add('hazir'));
+    v.addEventListener('error', () => v.remove());
+    gozcu.observe(v);
+  });
+</script>
+
+<style>
+  .atlas-giris {
+    max-width: 62ch;
+    margin: -0.4rem 0 1.4rem;
+    color: var(--ink-2, #45433f);
+  }
+  .atlas-seridi {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .atlas-karo {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+  .atlas-medya {
+    position: relative;
+    display: block;
+    aspect-ratio: 9 / 16;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--line, #e7e3dc);
+    background: #f3f1ec;
+  }
+  .atlas-medya img,
+  .atlas-medya video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .atlas-medya video {
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .atlas-medya video.hazir {
+    opacity: 1;
+  }
+  .atlas-ad {
+    display: block;
+    margin-top: 0.45rem;
+    font-size: 0.92rem;
+  }
+  .atlas-karo:hover .atlas-ad {
+    color: var(--accent, #c2540a);
+  }
+  .atlas-karo:hover .atlas-medya {
+    border-color: currentColor;
+  }
+  @media (max-width: 900px) {
+    .atlas-seridi {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .atlas-medya video {
+      display: none;
+    }
+  }
+</style>

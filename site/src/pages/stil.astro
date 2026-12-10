@@ -1,0 +1,21 @@
+---
+// yeklab.com.tr/stil/ → Stil Atlası (ayrı site, Cloudflare Pages). DM ve Instagram için kısa adres.
+const HEDEF = 'https://stil.yeklab.com.tr/';
+---
+
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <title>YEK Lab Stil Atlası</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={HEDEF} />
+    <meta http-equiv="refresh" content={`0; url=${HEDEF}`} />
+    <script is:inline define:vars={{ HEDEF }}>
+      location.replace(HEDEF + location.search + location.hash);
+    </script>
+  </head>
+  <body>
+    <p><a href={HEDEF}>YEK Lab Stil Atlası</a> açılıyor…</p>
+  </body>
+</html>
