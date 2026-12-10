@@ -202,3 +202,70 @@ const haberler = (await getCollection('haberler'))
     margin-top: 4rem;
   }
 </style>
+
+<script>
+  // Kod ve prompt kutularına "Kopyala" düğmesi ekler.
+  document.querySelectorAll<HTMLPreElement>('.kart-sayfa .prose pre').forEach((pre) => {
+    const kap = document.createElement('div');
+    kap.className = 'kod-kap';
+    pre.before(kap);
+    const dugme = document.createElement('button');
+    dugme.type = 'button';
+    dugme.className = 'kopya';
+    dugme.textContent = 'Kopyala';
+    kap.append(pre, dugme);
+    dugme.addEventListener('click', async () => {
+      const metin = (pre.querySelector('code') ?? pre).textContent ?? '';
+      try {
+        await navigator.clipboard.writeText(metin);
+      } catch {
+        // Pano izni olmayan uygulama içi tarayıcılar için yedek yol
+        const alan = document.createElement('textarea');
+        alan.value = metin;
+        alan.setAttribute('readonly', '');
+        alan.style.position = 'fixed';
+        alan.style.opacity = '0';
+        document.body.append(alan);
+        alan.select();
+        alan.setSelectionRange(0, metin.length);
+        document.execCommand('copy');
+        alan.remove();
+      }
+      dugme.textContent = 'Kopyalandı';
+      setTimeout(() => (dugme.textContent = 'Kopyala'), 2000);
+    });
+  });
+</script>
+
+<style is:global>
+  .kod-kap {
+    position: relative;
+  }
+  .kod-kap pre {
+    padding-top: 2.9rem;
+  }
+  .kod-kap pre[data-language='text'] {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .kod-kap .kopya {
+    position: absolute;
+    top: 0.55rem;
+    right: 0.6rem;
+    font-family: var(--font-ui);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--bg);
+    cursor: pointer;
+  }
+  .kod-kap .kopya:hover,
+  .kod-kap .kopya:focus-visible {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+</style>
