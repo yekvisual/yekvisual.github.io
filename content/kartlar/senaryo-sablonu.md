@@ -12,7 +12,7 @@ gorsel: ./medya/senaryo-sablonu.webp
 
 ## Ne bu?
 
-Reels'te tek bir fikri anlattık: videonuz izlenmiyorsa sorun çoğu zaman kurguda değil, yapıda. Geçişler, efektler ve hızlı kesmeler bir videoyu güzelleştirir; izleyiciyi tutan ise ne söylediğiniz ve hangi sırayla söylediğinizdir. Bu sayfada o sırayı kurmanız için gereken her şey var: üç kural, beş adımlı yapı, 30 kanca kalıbı, çağrı kalıpları ve yayınlamadan önce bakılacak kontrol listesi.
+[Reels'te](https://www.instagram.com/reel/Dgz6JgoI16i/) tek bir fikri anlattık: videonuz izlenmiyorsa sorun çoğu zaman kurguda değil, yapıda. Geçişler, efektler ve hızlı kesmeler bir videoyu güzelleştirir; izleyiciyi tutan ise ne söylediğiniz ve hangi sırayla söylediğinizdir. Bu sayfada o sırayı kurmanız için gereken her şey var: üç kural, beş adımlı yapı, 30 kanca kalıbı, çağrı kalıpları ve yayınlamadan önce bakılacak kontrol listesi.
 
 **PDF olarak indirin:** [Senaryo şablonu (PDF, 15 sayfa)](/indir/senaryo-sablonu.pdf). PDF'te bu sayfadakilere ek olarak 5 hazır örnek senaryo, 7 günlük senaryo pratiği ve yazdırıp dolduracağınız şablon var.
 
