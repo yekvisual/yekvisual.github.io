@@ -6,12 +6,18 @@ import Base from '../layouts/Base.astro';
   <!-- Instagram DM'lerinde gönderilen kısa linkler (yeklab.com.tr/l/<kod>) buraya düşer: adresi Worker'dan alıp yönlendirir -->
   <script is:inline>
     (function () {
-      var m = location.pathname.match(/^\/l\/([a-z0-9]{4,16})\/?$/);
+      // /l/<kod>/<alt-yol>: 14.12'ye kadar Worker iç içe linkleri bozuk kısaltıyordu (…/l/6e495bc/termal-kamera/);
+      // gönderilmiş DM'ler açılsın diye alt yol hedef adresin sonuna eklenir.
+      var m = location.pathname.match(/^\/l\/([a-z0-9]{4,16})(\/.*)?$/);
       if (!m) return;
+      var alt = m[2] && m[2] !== "/" ? m[2] : "";
       document.documentElement.style.visibility = "hidden";
       fetch("https://yeklab-dm.yeklab.workers.dev/l/" + m[1] + "?json=1", { credentials: "omit" })
         .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-        .then(function (v) { if (v && v.url) location.replace(v.url); else throw 0; })
+        .then(function (v) {
+          if (!v || !v.url) throw 0;
+          location.replace(alt ? v.url.replace(/\/$/, "") + alt : v.url);
+        })
         .catch(function () { document.documentElement.style.visibility = ""; });
     })();
   </script>
