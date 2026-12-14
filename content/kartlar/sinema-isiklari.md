@@ -12,7 +12,7 @@ gorsel: ./medya/sinema-isiklari.webp
 
 ## Ne bu?
 
-[Reels'te](https://www.instagram.com/yekvisual/) aynı kişiyi, aynı koltukta 20 saniyede 13 farklı sinema ışığıyla gösterdik. Bu sayfada her ışığın ne anlattığını, ne zaman kullanılacağını, evde nasıl kurulacağını ve videoda kullandığımız promptu bulacaksınız. On bir ışıkta prompt birebir; Rembrandt ile Youtuber ışığının asıl promptu kayıtlı değildi, onları görselden yeniden yazdık. Hangi ışığın kaç denemede tuttuğunu da yazdık.
+[Reels'te](https://www.instagram.com/reel/Dg7pfGBzbPO/) aynı kişiyi, aynı koltukta 20 saniyede 13 farklı sinema ışığıyla gösterdik. Bu sayfada her ışığın ne anlattığını, ne zaman kullanılacağını, evde nasıl kurulacağını ve videoda kullandığımız promptu bulacaksınız. On bir ışıkta prompt birebir; Rembrandt ile Youtuber ışığının asıl promptu kayıtlı değildi, onları görselden yeniden yazdık. Hangi ışığın kaç denemede tuttuğunu da yazdık.
 
 **PDF olarak indirin:** [13 sinema ışığı rehberi (PDF)](/indir/13-sinema-isigi.pdf)
 
