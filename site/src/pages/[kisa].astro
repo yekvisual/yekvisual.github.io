@@ -1,0 +1,30 @@
+---
+// yeklab.com.tr/<kısa ad> → rehber sayfası. Liste: content/site/kisa.json.
+// Videoların sonundaki adres kartı için; ?ref=… gibi sorgu dizesi hedefe taşınır.
+import kisa from '../../../content/site/kisa.json';
+
+export function getStaticPaths() {
+  return Object.entries(kisa)
+    .filter(([ad]) => !ad.startsWith('_'))
+    .map(([ad, hedef]) => ({ params: { kisa: ad }, props: { hedef } }));
+}
+
+const { hedef } = Astro.props as { hedef: string };
+---
+
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <title>YEK Lab</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={hedef} />
+    <meta http-equiv="refresh" content={`0; url=${hedef}`} />
+    <script is:inline define:vars={{ hedef }}>
+      location.replace(hedef + location.search + location.hash);
+    </script>
+  </head>
+  <body>
+    <p><a href={hedef}>Rehber</a> açılıyor…</p>
+  </body>
+</html>
