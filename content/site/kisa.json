@@ -5,5 +5,9 @@
   "kamera": "/bilmeniz-gerekenler/kamera-acilari/",
   "magi": "/bilmeniz-gerekenler/magi-2-video-duzenleme/",
   "guaj": "/bilmeniz-gerekenler/guaj-pencere/",
-  "flux": "/bilmeniz-gerekenler/flux-3-klein-kurulum/"
+  "flux": "/bilmeniz-gerekenler/flux-3-klein-kurulum/",
+  "voxel": "/gundem/2026/12/claude-voxel-istanbul-4-model/",
+  "bulaniklik": "/gundem/2026/12/sinematik-hareket-bulanikligi-prompt/",
+  "gif": "/gundem/2026/11/chatgpt-images-2-6-gif/",
+  "seedream": "/gundem/2026/11/seedream-5-5/"
 }
