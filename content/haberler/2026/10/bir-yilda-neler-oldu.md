@@ -73,7 +73,7 @@ kaynaklar:
 | FLUX 3 Image Klein | Açık kaynak 4K, 8 GB kart | Gelir 5 milyon $ altındaysa ücretsiz | [bfl.ai](https://bfl.ai/models/flux-3-image-klein) |
 | Seedream 5.0 Pro (Dreamina) | İnfografik, seçerek düzenleme | Dreamina'da günlük ücretsiz kredi | [dreamina.capcut.com](https://dreamina.capcut.com) |
 | Midjourney V8 | Estetik görsel, metinle düzenleme | Ücretsiz deneme yok | [midjourney.com](https://www.midjourney.com) |
-| Ideogram 4 | Yazılı görsel, 2K | Haftada 30 kredi | [ideogram.ai](https://ideogram.ai) |
+| Ideogram 4 | Yazılı görsel, 2K | Haftada 30 kredi. *Aralık 2026 notu:* Haftalık 30 kredi yalnızca önceden hak kazanmış hesaplarda devam ediyor; içerik üreticisi rozeti sahiplerinin ayrı kotaları var. Yeni hesaplar 10 dolardan başlayan kredi paketi alabilir. | [ideogram.ai](https://ideogram.ai) |
 | Recraft V4 | Düzenlenebilir SVG | Günlük kredi, ticari kullanım yok | [recraft.ai](https://www.recraft.ai) |
 | Adobe Firefly Image 5 | Fotogerçekçi üretim, yazarak düzenleme | Seçili modellerle günlük ücretsiz üretim | [firefly.adobe.com](https://firefly.adobe.com) |
 | Qwen-Image | Uzun ve yoğun yazılı sayfa düzeni | Sohbet uygulamasında | [chat.qwen.ai](https://chat.qwen.ai) |
