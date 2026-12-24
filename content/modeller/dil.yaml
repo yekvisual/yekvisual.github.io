@@ -1,30 +1,25 @@
 ad: Dil
 sira: 3
-olcu: "Sıra YEK Lab seçimi; puan Artificial Analysis Intelligence Index v5 (her modelin en yüksek ayarı)"
+olcu: "Sıra YEK Lab seçimi; puan Artificial Analysis Intelligence Index v5.1 (her modelin en yüksek ayarı)"
 yeklab_sirasi: true
-kaynak: "Artificial Analysis LLM Leaderboard, 17 Kasım 2026'da okundu"
-guncelleme: 2026-11-17
-aciklama: "Yazı, kod ve ajan görevlerinde dil modelleri. Fable 5.2 endekste de birinci. Opus 5.5'i, gerçek işlerdeki deneyimimize göre Gemini 4 Carbon'un önüne koyduk. Gerisi Artificial Analysis'in zekâ endeksine göre."
-yontem: "İlk üç sıra bizim seçimimiz: Fable 5.2 ve Opus 5.5'i içerik ve kod işlerinde kullanıyoruz; Gemini 4 Carbon puanda Opus'un önünde ama denemelerimizde sık hata verdi. Intelligence Index; bilgi, akıl yürütme, kod ve ajan görevlerindeki bağımsız testlerin ortalaması. Aynı model farklı düşünme ayarlarıyla birden çok kez ölçülüyor; burada her modelin en yüksek puanlı ayarı var. Fiyat, milyon token başına giriş / çıkış."
+kaynak: "Artificial Analysis LLM Leaderboard, 24 Aralık 2026'da okundu"
+guncelleme: 2026-12-24
+aciklama: "Yazı, kod ve ajan görevlerinde dil modelleri. Endekste artık yeni Claude Opus 5.6 birinci (65); yeni modelleri denemeden tabloya almıyoruz. Opus 5.5'i, gerçek işlerdeki deneyimimize göre Gemini 4 Carbon'un önüne koyduk. Gerisi Artificial Analysis'in zekâ endeksine göre."
+yontem: "İlk üç sıra bizim seçimimiz: Fable 5.2 ve Opus 5.5'i içerik ve kod işlerinde kullanıyoruz; Gemini 4 Carbon puanda Opus'un önünde ama denemelerimizde sık hata verdi. Intelligence Index; bilgi, akıl yürütme, kod ve ajan görevlerindeki bağımsız testlerin ortalaması. Aynı model farklı düşünme ayarlarıyla birden çok kez ölçülüyor; burada her modelin en yüksek puanlı ayarı var. Fiyat, milyon token başına giriş / çıkış. Aralık'ta endeksin v5.1 sürümüne geçtik; puanlar Kasım ölçümleriyle karşılaştırılamaz, bu yüzden grafik bu ölçümden yeniden başlıyor."
 degisenler:
-  - { metin: "Claude Fable 5.2 endekste 64,6 ile birinci", yon: yeni }
-  - { metin: "Gemini 4 Hydrogen ilk 10'da; ücretsiz hesapta otomatik seçimle", yon: yeni }
-  - { metin: "Fable 5.1 endeksten kalktı; Qwen4 Max listeye girdi", yon: asagi }
+  - { metin: "Claude Opus 5.6 endekste 65 ile birinci; henüz denemedik", yon: yeni }
+  - { metin: "GPT-6.3 Astra (61) ve Gemini 4 Neon (59) da yeni; tabloya denedikten sonra", yon: yeni }
+  - { metin: "Endeks v5.1'e geçti; eski modellerin dördü listeden kalktı", yon: asagi }
 modeller:
-  - { ad: "Claude Fable 5.2", firma: Anthropic, puan: 64.6, erisim: ucretli, fiyat: "$8 / $40 (M token)", not: "Endekste açık ara birinci. Kodla animasyon ve uzun işlerde güçlü; 12 Kasım'da Opus 5.5 ile aynı istemlerle denedik." }
-  - { ad: "Claude Opus 5.5", firma: Anthropic, puan: 59.1, erisim: ucretli, fiyat: "$4 / $20 (M token)", not: "Bence içerik ve uzun yazı için hâlâ en güvenilir model. Uzun metin yazımında (EQ-Bench) 3., LiveBench'te 3." }
-  - { ad: "Gemini 4 Carbon", firma: Google, puan: 60.0, erisim: ucretli, fiyat: "$2 / $10 (M token, 30 Kasım'a kadar; sonra $4 / $20)", not: "Puanda Opus'un önünde ama bizim denemelerimizde sık hata verdi, bu yüzden üçüncü sırada. Gemini uygulamasında yalnız AI Ultra abonelerine, API'de ücretli geliştiricilere açık." }
-  - { ad: "GPT-6 Astra", firma: OpenAI, puan: 56.9, erisim: ucretli, fiyat: "$10 / $50 (M token)" }
-  - { ad: "GPT-6.1 Sol", firma: OpenAI, puan: 54.6, erisim: ucretli, fiyat: "$2 / $10 (M token)" }
-  - { ad: "Claude Sonnet 5.5", firma: Anthropic, puan: 54.5, erisim: ucretli, fiyat: "$2 / $10 (M token)" }
-  - { ad: "Gemini 4 Hydrogen", firma: Google, puan: 53.9, erisim: sinirli, fiyat: "$1,5 / $7,5 (M token)", not: "12 Kasım'da çıktı. Ücretsiz hesapta listeden seçilemiyor, otomatik model seçimi açıkken zor sorularda devreye girebiliyor; listeden seçmek Google AI Plus ile başlıyor." }
-  - { ad: "GPT-6.1 Terra", firma: OpenAI, puan: 51.3, erisim: ucretli, fiyat: "$1 / $5 (M token)" }
-  - { ad: "Gemini 4 Argon", firma: Google, puan: 50.4, erisim: ucretli, fiyat: "$2 / $10 (M token)" }
-  - { ad: "Muse Wonder", firma: Meta, puan: 50.1, erisim: ucretli }
-  - { ad: "Kimi K3.1 Pro", firma: Moonshot, puan: 46.5, erisim: acik, turkce: evet, fiyat: "$2 / $10 (M token)", not: "Açık kaynak modellerde birinci. Ağırlıklar 4 Kasım'da açıldı (1,56 TB, ek koşullu MIT lisansı); evde çalışmaz, budanmış Mac sürümü bile 512 GB ister." }
-  - { ad: "Qwen4 Max", firma: Alibaba, puan: 42.9, erisim: ucretli, fiyat: "$1,5 / $4,5 (M token)" }
-  - { ad: "DeepSeek V4.1 Flash", firma: DeepSeek, puan: 32.6, erisim: acik, fiyat: "$0,3 / $1,2 (M token)", not: "Çok ucuz açık kaynak model." }
-  - { ad: "GLM-5.3", firma: Zhipu, puan: 31.7, erisim: acik }
+  - { ad: "Claude Fable 5.2", firma: Anthropic, puan: 62, erisim: ucretli, fiyat: "$8 / $40 (M token)", not: "Endekste ikinci; birinci yeni Opus 5.6. Kodla animasyon ve uzun işlerde güçlü; 12 Kasım'da Opus 5.5 ile aynı istemlerle denedik." }
+  - { ad: "Claude Opus 5.5", firma: Anthropic, puan: 55, erisim: ucretli, fiyat: "$4 / $20 (M token)", not: "Bence içerik ve uzun yazı için hâlâ en güvenilir model. Uzun metin yazımında (EQ-Bench) 3., LiveBench'te 3." }
+  - { ad: "Gemini 4 Carbon", firma: Google, puan: 55, erisim: ucretli, fiyat: "$4 / $20 (M token)", not: "Puanda Opus'la aynı ama bizim denemelerimizde sık hata verdi, bu yüzden üçüncü sırada. Gemini uygulamasında yalnız AI Ultra abonelerine, API'de ücretli geliştiricilere açık." }
+  - { ad: "Claude Sonnet 5.5", firma: Anthropic, puan: 52, erisim: ucretli, fiyat: "$2 / $10 (M token)" }
+  - { ad: "Gemini 4 Hydrogen", firma: Google, puan: 51, erisim: sinirli, fiyat: "$1,5 / $7,5 (M token)", not: "12 Kasım'da çıktı. Ücretsiz hesapta listeden seçilemiyor, otomatik model seçimi açıkken zor sorularda devreye girebiliyor; listeden seçmek Google AI Plus ile başlıyor." }
+  - { ad: "GPT-6.1 Terra", firma: OpenAI, puan: 47, erisim: ucretli, fiyat: "$1 / $5 (M token)" }
+  - { ad: "Kimi K3.1 Pro", firma: Moonshot, puan: 43, erisim: acik, turkce: evet, fiyat: "$2 / $10 (M token)", not: "Açık kaynak. Ağırlıklar 4 Kasım'da açıldı (1,56 TB, ek koşullu MIT lisansı); evde çalışmaz, budanmış Mac sürümü bile 512 GB ister." }
+  - { ad: "Muse Wonder", firma: Meta, puan: 40, erisim: ucretli }
+  - { ad: "DeepSeek V4.1 Flash", firma: DeepSeek, puan: 40, erisim: acik, fiyat: "$0,3 / $1,2 (M token)", not: "Çok ucuz açık kaynak model." }
+  - { ad: "Qwen4 Max", firma: Alibaba, puan: 39, erisim: ucretli, fiyat: "$1,5 / $4,5 (M token)" }
 gecmis:
-  - { tarih: 2026-11-02, puanlar: { "Gemini 4 Carbon": 59.4, "Claude Opus 5.5": 58.4, "GPT-6 Astra": 56.9, "GPT-6.1 Sol": 54.5, "Claude Sonnet 5.5": 54.2 } }
-  - { tarih: 2026-11-17, puanlar: { "Claude Fable 5.2": 64.6, "Gemini 4 Carbon": 60.0, "Claude Opus 5.5": 59.1, "GPT-6 Astra": 56.9, "GPT-6.1 Sol": 54.6 } }
+  - { tarih: 2026-12-24, puanlar: { "Claude Fable 5.2": 62, "Claude Opus 5.5": 55, "Gemini 4 Carbon": 55, "Claude Sonnet 5.5": 52, "Gemini 4 Hydrogen": 51 } }

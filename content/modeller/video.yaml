@@ -2,26 +2,27 @@ ad: Video
 sira: 2
 olcu: "Sıra YEK Lab seçimi; puan Artificial Analysis Video Arena, görselden sesli video (kör oylama Elo)"
 yeklab_sirasi: true
-kaynak: "Artificial Analysis Image-to-Video Leaderboard (AA-Video-I2V v2.1), 23 Kasım 2026'da okundu"
-guncelleme: 2026-11-23
-aciklama: "Görselden sesli video üreten modeller: bir kare verip onu canlandırıyorsunuz. Gerçek işlerde en çok bu yol kullanılıyor. Seedance ölçümde de birinci; Kling 4.0'ı deneyimimize göre üçüncü sıraya koyduk. Gerisi Artificial Analysis'in kör oylama puanına göre."
+kaynak: "Artificial Analysis Image-to-Video Leaderboard (AA-Video-I2V v2.1), 24 Aralık 2026'da okundu"
+guncelleme: 2026-12-24
+aciklama: "Görselden sesli video üreten modeller: bir kare verip onu canlandırıyorsunuz. Gerçek işlerde en çok bu yol kullanılıyor. Seedance 2.5'i deneyimimize göre birinci, Kling 4.0'ı üçüncü sıraya koyduk. Arenada artık Kling 4.5 Preview ve Seedance 2.6 önde; yeni modelleri denemeden tabloya almıyoruz. Gerisi Artificial Analysis'in kör oylama puanına göre."
 yontem: "Metinden video yerine görselden videoyu esas aldık: kareyi siz belirlediğiniz için sonuç daha gerçekçi ve kontrol edilebilir oluyor. Artificial Analysis kullanıcılara aynı görselden üretilmiş iki videoyu adını göstermeden izletiyor; oylardan Elo puanı çıkıyor. Kling 3.0 bu ölçekte 1000 puanlık çapa model. Herkese açık API'si olmayan Utopai X (arenada 2.) listeye alınmadı. Fiyat dakika başına API fiyatı; puana karışmaz."
 degisenler:
-  - { metin: "Creatify'ın Boreal-H3'ü 1151 puanla arenaya üçüncü sıradan girdi; denedik", yon: yeni }
-  - { metin: "Seedance 2.5 birinciliği korudu (1162)", yon: yukari }
-  - { metin: "Pika H3 Flex ilk 10'dan çıktı; Kling 4.0 hâlâ ölçülmedi", yon: asagi }
+  - { metin: "Kling 4.5 Preview 1246 puanla arenaya birinci sıradan girdi; henüz denemedik", yon: yeni }
+  - { metin: "Seedance 2.6, PixVerse V7, Muse Video 2 ve HappyWan da yeni; Seedance 2.5 arenada 6.", yon: yeni }
+  - { metin: "Kling 4.0 sonunda ölçüldü: 1134", yon: yukari }
 modeller:
-  - { ad: "Seedance 2.5", firma: ByteDance, puan: 1162, erisim: ucretli, fiyat: "$34,12 / dk", not: "Bence şu an en iyi video modeli; ölçümde de birinci." }
-  - { ad: "Seedance 2.0", firma: ByteDance, puan: 1141, erisim: ucretli, fiyat: "$22,45 / dk" }
-  - { ad: "Kling 4.0", firma: Kuaishou, puan: null, erisim: deneme, fiyat: "Deneme kredisi, sonra abonelik", not: "Artificial Analysis'te henüz yok, puanı yok; sırası bizim deneyimimize göre. Tek çekimde 30 saniye, karakter tutarlılığı güçlü." }
-  - { ad: "Boreal-H3", firma: Creatify, puan: 1151, erisim: deneme, fiyat: "$2,42 / dk", not: "Denedik: verdiğimiz kareden 5 saniyelik sesli videoyu 40 saniyede üretti; yüz ve masadaki Türkçe yazılar korundu, yalnız laptopun açısı kaydı. Creatify'da 7 günlük denemeyle 20 kredi veriliyor." }
-  - { ad: "MiniMax H3 (768p)", firma: MiniMax, puan: 1136, erisim: acik, fiyat: "$4,80 / dk", not: "Listenin üst sıralarındaki açık kaynak model." }
+  - { ad: "Seedance 2.5", firma: ByteDance, puan: 1158, erisim: ucretli, fiyat: "$34,12 / dk", not: "Bence şu an en iyi video modeli. Arenada artık yeni Kling 4.5 Preview ve Seedance 2.6 önde; ikisini henüz denemedik." }
+  - { ad: "Seedance 2.0", firma: ByteDance, puan: 1139, erisim: ucretli, fiyat: "$22,45 / dk" }
+  - { ad: "Kling 4.0", firma: Kuaishou, puan: 1134, erisim: deneme, fiyat: "Deneme kredisi, sonra abonelik", not: "Arenaya Aralık'ta girdi; sırası bizim deneyimimize göre. Tek çekimde 30 saniye, karakter tutarlılığı güçlü. Yeni sürümü 4.5 Preview abonelere açıldı." }
+  - { ad: "Boreal-H3", firma: Creatify, puan: 1138, erisim: deneme, fiyat: "$2,42 / dk", not: "Denedik: verdiğimiz kareden 5 saniyelik sesli videoyu 40 saniyede üretti; yüz ve masadaki Türkçe yazılar korundu, yalnız laptopun açısı kaydı. Creatify'da 7 günlük denemeyle 20 kredi veriliyor." }
+  - { ad: "MiniMax H3 (768p)", firma: MiniMax, puan: 1131, erisim: acik, fiyat: "$4,80 / dk", not: "Listenin üst sıralarındaki açık kaynak model." }
   - { ad: "HeyGen Video 1", firma: HeyGen, puan: 1127, erisim: ucretli, fiyat: "$2,40 / dk" }
-  - { ad: "SkyReels V4", firma: Skywork AI, puan: 1125, erisim: ucretli, fiyat: "$21 / dk" }
-  - { ad: "Hyperflow H3", firma: Video Rebirth, puan: 1121, erisim: ucretli, fiyat: "$9 / dk" }
-  - { ad: "MiniMax H3 Max", firma: Fal, puan: 1119, erisim: ucretli, fiyat: "$9,60 / dk" }
-  - { ad: "P-Video-2-Pro", firma: Pruna AI, puan: 1117, erisim: ucretli, fiyat: "$5,70 / dk" }
+  - { ad: "SkyReels V4", firma: Skywork AI, puan: 1122, erisim: ucretli, fiyat: "$21 / dk" }
+  - { ad: "Hyperflow H3", firma: Video Rebirth, puan: 1120, erisim: ucretli, fiyat: "$9 / dk" }
+  - { ad: "P-Video-2-Pro", firma: Pruna AI, puan: 1115, erisim: ucretli, fiyat: "$5,70 / dk" }
+  - { ad: "MiniMax H3 Max", firma: Fal, puan: 1114, erisim: ucretli, fiyat: "$9,60 / dk" }
 gecmis:
   - { tarih: 2026-11-02, puanlar: { "Seedance 2.5": 1153, "Seedance 2.0": 1136, "MiniMax H3 (768p)": 1128, "Hyperflow H3": 1124, "HeyGen Video 1": 1120 } }
   - { tarih: 2026-11-17, puanlar: { "Seedance 2.5": 1161, "Seedance 2.0": 1141, "MiniMax H3 (768p)": 1134, "SkyReels V4": 1125, "HeyGen Video 1": 1124 } }
   - { tarih: 2026-11-23, puanlar: { "Seedance 2.5": 1162, "Boreal-H3": 1151, "Seedance 2.0": 1141, "MiniMax H3 (768p)": 1136, "HeyGen Video 1": 1127 } }
+  - { tarih: 2026-12-24, puanlar: { "Seedance 2.5": 1158, "Seedance 2.0": 1139, "Kling 4.0": 1134, "Boreal-H3": 1138, "MiniMax H3 (768p)": 1131, "HeyGen Video 1": 1127 } }
