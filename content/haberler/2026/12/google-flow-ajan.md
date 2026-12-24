@@ -14,7 +14,7 @@ sirket: Google
 model: Google Flow ajanı
 etiketler: [google flow, flow, google, ajan, video, kurgu, seslendirme, lyria, google ai ultra]
 kapak: ./google-flow-ajan/kapak.webp
-kapak_kaynak: "Görsel: YEK Lab"
+kapak_kaynak: "Görsel: Google"
 kaynaklar:
   - { ad: "Google: A more helpful creative agent in Google Flow", url: "https://blog.google/innovation-and-ai/models-and-research/google-labs/google-flow-agent-preview/" }
 ---
