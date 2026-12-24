@@ -14,7 +14,7 @@ sirket: Google
 model: Lyria 4
 etiketler: [lyria, lyria 4, google, deepmind, müzik, flow music, gemini api, synthid]
 kapak: ./lyria-4/kapak.webp
-kapak_kaynak: "Görsel: YEK Lab"
+kapak_kaynak: "Görsel: Google"
 kaynaklar:
   - { ad: "Google: Lyria 4: Evolving music generation into co-production", url: "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/lyria-4/" }
 ---
