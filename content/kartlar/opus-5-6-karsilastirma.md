@@ -21,6 +21,8 @@ Opus 5.6, 13 işin çoğunda daha ayrıntılı ve daha gerçekçi bir sonuç ç�
 
 Üç işte (at yarışı, baykuş, parfüm) durum tersine döndü: 5.6 hem daha kısa sürdü hem daha az token harcadı.
 
+İlk altı işi [Reels'te](https://www.instagram.com/reel/DhfwNPtgSPS/) hareketli olarak izleyebilirsiniz.
+
 **PDF olarak indirin:** [Opus 5.6 ve 5.5 karşılaştırma rehberi (PDF)](/indir/opus-5-6-karsilastirma.pdf)
 
 ## Opus 5.6 nedir?
