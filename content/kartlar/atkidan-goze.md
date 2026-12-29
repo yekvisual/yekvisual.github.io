@@ -20,6 +20,8 @@ Yapay zekâya kamera hareketini yazıyla anlatmak zor. Bu yüzden hareketi önce
 | Fotoğraflar | Yüz, kıyafet, ışık |
 | Prompt | Doku: yün, cilt, sakal, göz |
 
+Sonucu [Reels'te](https://www.instagram.com/reel/Dhh3sonhyYQ/) izleyebilirsiniz.
+
 **PDF olarak indirin:** [Atkıdan göze, tek çekim rehberi (PDF)](/indir/atkidan-goze.pdf)
 
 **Kullandıklarımız:** [Google Flow](https://flow.google.com)'da Nano Banana 3 (ana kare), [Blender](https://www.blender.org) (previz, ücretsiz), [Luma](https://lumalabs.ai)'da Seedance 2.6 (video), After Effects (ekran düzeni). Düzeni bildiğiniz başka bir kurgu programında da yapabilirsiniz.
