@@ -12,7 +12,7 @@ gorsel: ./medya/blender-yuz-hareketi.webp
 
 ## Bu iş nasıl çalışıyor?
 
-Yapay zekâya "önce sol kaşını kaldır, sonra göz kırp" diye yazmak çoğu zaman yetmiyor. Bu yüzden mimikleri önce Blender'da gri bir mankene yaptırdık. Seedance 2.6 bu videoyu hareket örneği olarak aldı ve aynı mimikleri portredeki kişiye uyguladı. Sonucu [Reels'te](https://www.instagram.com/reel/Dhk-VD_IhzC/) izleyebilirsiniz.
+Yapay zekâya "önce sol kaşını kaldır, sonra göz kırp" diye yazmak çoğu zaman yetmiyor. Bu yüzden mimikleri önce Blender'da gri bir mankene yaptırdık. Seedance 2.6 bu videoyu hareket örneği olarak aldı ve aynı mimikleri portredeki kişiye uyguladı. Sonucu [Reels'te](https://www.instagram.com/reel/Dhk-yIUIs8D/) izleyebilirsiniz.
 
 ![Üstte Blender'daki gri manken, altta aynı mimikleri yapan gerçek yüz](./medya/blender-yuz-hareketi/02-karsilastirma.webp)
 
