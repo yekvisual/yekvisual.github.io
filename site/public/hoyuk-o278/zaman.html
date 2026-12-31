@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Zaman çizelgesi — Höyük</title>
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body>
+<main>
+  <h1>Zaman çizelgesi</h1>
+  <p class="soluk">Anadolu'nun dönemleri üstte, komşu uygarlıklar altta. Bir döneme dokununca özeti ve o dönemin yerleri açılır.</p>
+  <div class="zc-araclar">
+    <label>Ölçek <input type="range" id="olcek" min="10" max="100" value="30" step="5" aria-label="Ölçek"></label>
+    <label class="onay" style="margin:0"><input type="checkbox" id="komsu" checked> Komşu uygarlıklar</label>
+  </div>
+  <div class="zc-kaydir" id="kaydir" tabindex="0" aria-label="Zaman çizelgesi, yatay kaydırılır">
+    <div class="zc-ic" id="ic"></div>
+  </div>
+  <section class="zc-ayrinti kart" id="ayrinti" aria-live="polite"></section>
+</main>
+<script src="veri.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var T0 = -11000, T1 = 1950, SATIR = 36, UST = 26;
+  var k = 0.3;            // yıl başına piksel
+  var secili = null;      // { tur: 'donem', id } ya da { tur: 'komsu', serit, i }
+  var komsuAcik = true;
+  var ic = document.getElementById('ic'), kaydir = document.getElementById('kaydir'), ayrinti = document.getElementById('ayrinti');
+
+  function x(y) { return (Math.max(y, T0) - T0) * k; }
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function sure(bas, bit) {
+    var s = bit - bas - (bas < 0 && bit > 0 ? 1 : 0);   // yıl sıfır yok
+    return s.toLocaleString('tr-TR') + ' yıl';
+  }
+
+  // Çakışan çubukları alt alta satırlara yerleştirir
+  function satirla(ogeler) {
+    var son = [];
+    return ogeler.map(function (o) {
+      var r = 0;
+      while (r < son.length && o.bas < son[r]) r++;
+      son[r] = o.bit;
+      return r;
+    }).concat([son.length]);
+  }
+
+  function serit(ad, ogeler, cubuk) {
+    var satir = satirla(ogeler), adet = satir.pop();
+    var h = '<div class="zc-serit" style="height:' + (UST + adet * SATIR + 6) + 'px"><span class="zc-serit-ad">' + ad + '</span>';
+    ogeler.forEach(function (o, i) {
+      var sol = x(o.bas), gen = Math.max(x(o.bit) - sol - 2, 6);
+      h += cubuk(o, i, 'left:' + sol + 'px;width:' + gen + 'px;top:' + (UST + satir[i] * SATIR) + 'px;');
+    });
+    return h + '</div>';
+  }
+
+  function ciz() {
+    var adim = k >= 0.6 ? 250 : k >= 0.25 ? 500 : 1000;
+    var h = '<div class="zc-eksen">';
+    for (var y = Math.ceil(T0 / adim) * adim; y <= T1; y += adim) {
+      h += '<div class="zc-cent" style="left:' + x(y) + 'px">' + (y === 0 ? 'MÖ | MS' : ARK.yilYaz(y)) + '</div>';
+    }
+    h += '</div>';
+    h += serit('Anadolu', ARK.donemler, function (d, i, st) {
+      var basli = secili && secili.tur === 'donem' && secili.id === d.id;
+      return '<button type="button" class="zc-cubuk" data-donem="' + d.id + '" aria-pressed="' + basli + '" style="' + st + 'background:' + d.renk +
+        '" title="' + kacis(d.ad + ' · ' + ARK.aralikYaz(d)) + '">' + (d.bas < T0 ? '← ' : '') + kacis(d.ad) + '</button>';
+    });
+    if (komsuAcik) ARK.komsu.forEach(function (s, si) {
+      h += serit(s.serit, s.ogeler, function (o, i, st) {
+        var basli = secili && secili.tur === 'komsu' && secili.serit === si && secili.i === i;
+        return '<button type="button" class="zc-cubuk komsu" data-serit="' + si + '" data-i="' + i + '" aria-pressed="' + basli + '" style="' + st +
+          '" title="' + kacis(o.ad + ' · ' + ARK.aralikYaz(o)) + '">' + kacis(o.ad) + '</button>';
+      });
+    });
+    ic.style.width = Math.ceil(x(T1)) + 'px';
+    ic.innerHTML = h;
+  }
+
+  function ayrintiYaz() {
+    if (!secili) {
+      ayrinti.innerHTML = '<p class="soluk" style="margin:0">Ayrıntı için çizelgeden bir dönem seç.</p>';
+      return;
+    }
+    if (secili.tur === 'komsu') {
+      var s = ARK.komsu[secili.serit], o = s.ogeler[secili.i];
+      var cagdas = ARK.donemler.filter(function (d) { return d.bas < o.bit && d.bit > o.bas; });
+      ayrinti.innerHTML = '<div class="soluk kucuk">' + kacis(s.serit) + '</div><h2>' + kacis(o.ad) + '</h2>' +
+        '<p class="soluk">' + ARK.aralikYaz(o) + ' · ' + sure(o.bas, o.bit) + '</p><p>' + kacis(o.not) + '</p>' +
+        '<p class="kucuk" style="margin:0">Anadolu\'da aynı yıllar: ' + cagdas.map(function (d) {
+          return '<a href="#' + d.id + '"><span class="nokta" style="background:' + d.renk + '"></span>' + kacis(d.ad) + '</a>';
+        }).join(' · ') + '</p>';
+      return;
+    }
+    var d = ARK.donemBul(secili.id);
+    var yerler = ARK.yerler.filter(function (y) { return y.donem.indexOf(d.id) > -1; });
+    var anadolu = yerler.filter(function (y) { return !y.komsu; }), komsu = yerler.filter(function (y) { return y.komsu; });
+    function liste(l) {
+      return '<ul>' + l.map(function (y) {
+        return '<li><a href="harita.html?yer=' + y.id + '">' + kacis(y.ad) + '</a> <span class="soluk kucuk">' + kacis(y.il) + '</span></li>';
+      }).join('') + '</ul>';
+    }
+    ayrinti.innerHTML = '<h2><span class="nokta" style="background:' + d.renk + '"></span>' + kacis(d.ad) + '</h2>' +
+      '<p class="soluk">' + ARK.aralikYaz(d) + (d.basYazi ? '' : ' · ' + sure(d.bas, d.bit)) + '</p><p>' + kacis(d.ozet) + '</p>' +
+      '<h3>Bu dönemden yerler</h3>' + liste(anadolu) +
+      (komsu.length ? '<h3>Aynı yıllarda komşu uygarlıklar</h3>' + liste(komsu) : '') +
+      '<a class="dugme" href="harita.html?donem=' + d.id + '">Haritada göster</a>';
+  }
+
+  function sec(yeni, kaydirilsin) {
+    secili = yeni;
+    ciz(); ayrintiYaz();
+    if (kaydirilsin) {
+      var c = ic.querySelector('.zc-cubuk[aria-pressed="true"]');
+      if (c) kaydir.scrollLeft = Math.max(0, c.offsetLeft - 40);
+    }
+  }
+
+  ic.addEventListener('click', function (e) {
+    var c = e.target.closest('.zc-cubuk');
+    if (!c) return;
+    var sol = kaydir.scrollLeft;
+    if (c.hasAttribute('data-donem')) {
+      history.replaceState(null, '', '#' + c.getAttribute('data-donem'));
+      sec({ tur: 'donem', id: c.getAttribute('data-donem') }, false);
+    } else sec({ tur: 'komsu', serit: +c.getAttribute('data-serit'), i: +c.getAttribute('data-i') }, false);
+    kaydir.scrollLeft = sol;
+  });
+  document.getElementById('olcek').addEventListener('input', function (e) {
+    var orta = (kaydir.scrollLeft + kaydir.clientWidth / 2) / k;   // ortadaki yılı koru
+    k = e.target.value / 100;
+    ciz();
+    kaydir.scrollLeft = orta * k - kaydir.clientWidth / 2;
+  });
+  document.getElementById('komsu').addEventListener('change', function (e) {
+    komsuAcik = e.target.checked;
+    if (!komsuAcik && secili && secili.tur === 'komsu') secili = null;
+    var sol = kaydir.scrollLeft;
+    ciz(); ayrintiYaz();
+    kaydir.scrollLeft = sol;
+  });
+  function karmadan() {
+    var id = location.hash.slice(1);
+    if (ARK.donemBul(id)) sec({ tur: 'donem', id: id }, true);
+  }
+  window.addEventListener('hashchange', karmadan);
+
+  ciz(); ayrintiYaz();
+  if (ARK.donemBul(location.hash.slice(1))) karmadan();
+  else kaydir.scrollLeft = x(-3200);   // açılışta Tunç Çağı'ndan başla; solda daha eskisi var
+})();
+</script>
+</body>
+</html>

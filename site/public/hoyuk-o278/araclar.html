@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Araçlar — Höyük</title>
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main>
+  <h1>Araçlar</h1>
+  <p class="soluk">Hazır olanlar açılır; "sırada" yazanlar yapım aşamasında.</p>
+  <div id="gruplar"></div>
+</main>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var gruplar = [
+    ['Keşif', [
+      ['Ören yeri haritası', 'Kazı alanları ve anıtlar; dönem, UNESCO ve ada göre süzme.', 'harita.html'],
+      ['Zaman çizelgesi', 'Anadolu dönemleri ile Mezopotamya, Mısır ve Ege yan yana.', 'zaman.html'],
+      ['Gezi rotası', 'Seçtiğin ören yerlerini sıraya dizer, aradaki mesafeyi verir.', '']
+    ]],
+    ['Yazı ve sayı', [
+      ['Roma rakamı çevirici', 'Sayıdan Roma rakamına ve tersine; yazıtlardaki IIII gibi biçimleri de okur.', 'roma.html'],
+      ['Takvim çevirici', 'MÖ/MS ile BP arasında geçiş; yüzyıl, binyıl ve Anadolu\'daki dönem.', 'takvim.html'],
+      ['Adını antik yazıyla yaz', 'Çivi yazısı, Mısır hiyeroglifi, Göktürk ve Fenike harfleriyle.', ''],
+      ['Yunan harfli sayılar', 'Yazıtlardaki harf-sayıları okur.', '']
+    ]],
+    ['Saha ve meslek', [
+      ['Harris matrisi çizici', 'Tabaka ilişkilerini gir, stratigrafi şemasını çıkar.', ''],
+      ['Kenar çapı ölçer', 'Çömlek kenar parçasından kabın ağız çapını bulur.', ''],
+      ['Radyokarbon kalibrasyonu', 'Yarı ömür hesabı ve kalibrasyon eğrisiyle takvim yılı aralığı.', ''],
+      ['Ölçek ve antik ölçü çevirici', 'Çizim ölçekleri; arşın, Roma ayağı, stadion.', ''],
+      ['Buluntu fişi', 'Formu doldur, yazdırılabilir fiş al.', '']
+    ]],
+    ['Oyun ve test', [
+      ['Hangi dönem?', 'Buluntunun ya da yapının dönemini tahmin et.', ''],
+      ['Haritada bul', 'Adı verilen ören yerini haritada işaretle.', '']
+    ]]
+  ];
+  document.getElementById('gruplar').innerHTML = gruplar.map(function (g) {
+    return '<section class="bolum"><h2>' + g[0] + '</h2><div class="izgara">' + g[1].map(function (a) {
+      var ic = '<h3>' + a[0] + '</h3><p class="soluk kucuk">' + a[1] + '</p>' +
+        '<span class="etiket' + (a[2] ? ' hazir">hazır' : '">sırada') + '</span>';
+      return a[2] ? '<a class="kart" href="' + a[2] + '">' + ic + '</a>' : '<div class="kart">' + ic + '</div>';
+    }).join('') + '</div></section>';
+  }).join('');
+})();
+</script>
+</body>
+</html>

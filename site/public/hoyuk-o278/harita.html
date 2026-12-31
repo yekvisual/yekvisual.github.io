@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Harita — Höyük</title>
+<link rel="stylesheet" href="kutuphane/leaflet.css">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body>
+<main class="genis">
+  <div class="harita-duzen">
+    <aside class="harita-yan">
+      <h1 style="font-size:1.4rem">Ören yerleri</h1>
+      <label for="ara">Ara</label>
+      <input type="search" id="ara" placeholder="Ad ya da il" autocomplete="off">
+      <div class="cipler" id="cipler" role="group" aria-label="Döneme göre süz"></div>
+      <label class="onay"><input type="checkbox" id="komsu" checked> Komşu uygarlıkları göster</label>
+      <label class="onay"><input type="checkbox" id="unesco"> Yalnız UNESCO Dünya Mirası</label>
+      <p class="soluk kucuk" id="sayac" aria-live="polite" style="margin:.6rem 0 0"></p>
+      <ul class="yer-liste" id="liste"></ul>
+    </aside>
+    <div id="harita" role="application" aria-label="Ören yerleri haritası"></div>
+  </div>
+</main>
+<script src="kutuphane/leaflet.js"></script>
+<script src="veri.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var sorgu = new URLSearchParams(location.search);
+  var durum = {
+    donem: ARK.donemBul(sorgu.get('donem')) ? sorgu.get('donem') : '',
+    komsu: true, unesco: false, ara: ''
+  };
+  var sira = {};
+  ARK.donemler.forEach(function (d, i) { sira[d.id] = i; });
+
+  var harita = L.map('harita', { zoomControl: true }).setView([38.8, 35.2], 6);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları'
+  }).addTo(harita);
+
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function kucuk(s) { return s.toLocaleLowerCase('tr-TR'); }
+
+  // Seçili dönem yerin dönemlerindeyse onun rengi, değilse yerin ilk döneminin rengi
+  function renk(y) {
+    var id = durum.donem && y.donem.indexOf(durum.donem) > -1 ? durum.donem : y.donem[0];
+    return ARK.donemBul(id).renk;
+  }
+  function balon(y) {
+    var d = y.donem.map(function (id) {
+      var p = ARK.donemBul(id);
+      return '<a href="zaman.html#' + id + '"><span class="nokta" style="background:' + p.renk + '"></span>' + kacis(p.ad) + '</a>';
+    }).join(' · ');
+    return '<div class="balon"><h3>' + kacis(y.ad) + '</h3>' +
+      '<div class="soluk kucuk">' + kacis(y.il) + ' · ' + kacis(y.tur) +
+      (y.unesco ? ' · <span class="etiket unesco">UNESCO ' + y.unesco + '</span>' : '') + '</div>' +
+      '<p>' + kacis(y.ozet) + '</p>' +
+      '<div class="kucuk">' + (y.komsu ? 'Anadolu\'da aynı yıllar: ' : '') + d + '</div></div>';
+  }
+
+  var imler = {};
+  ARK.yerler.forEach(function (y) {
+    var m = L.circleMarker([y.lat, y.lon], { radius: 8, weight: 2, color: '#fff', fillOpacity: .95 });
+    m.bindPopup(function () { return balon(y); }, { maxWidth: 300 });
+    m.bindTooltip(y.ad, { direction: 'top', offset: [0, -6] });
+    imler[y.id] = m;
+  });
+
+  function gorunur(y) {
+    if (durum.donem && y.donem.indexOf(durum.donem) < 0) return false;
+    if (!durum.komsu && y.komsu) return false;
+    if (durum.unesco && !y.unesco) return false;
+    if (durum.ara) {
+      var a = kucuk(durum.ara);
+      if (kucuk(y.ad).indexOf(a) < 0 && kucuk(y.il).indexOf(a) < 0) return false;
+    }
+    return true;
+  }
+
+  function ciz(sigdir) {
+    var secili = ARK.yerler.filter(gorunur).sort(function (a, b) {
+      return (sira[a.donem[0]] - sira[b.donem[0]]) || a.ad.localeCompare(b.ad, 'tr');
+    });
+    ARK.yerler.forEach(function (y) {
+      var m = imler[y.id];
+      if (secili.indexOf(y) > -1) {
+        m.setStyle({ fillColor: renk(y), dashArray: y.komsu ? '3 3' : null, color: y.komsu ? '#2a211a' : '#fff' });
+        if (!harita.hasLayer(m)) m.addTo(harita);
+      } else if (harita.hasLayer(m)) harita.removeLayer(m);
+    });
+    document.getElementById('sayac').textContent = secili.length + ' yer gösteriliyor';
+    document.getElementById('liste').innerHTML = secili.map(function (y) {
+      return '<li><button type="button" data-id="' + y.id + '"><span class="ad"><span class="nokta" style="background:' + renk(y) + '"></span>' +
+        kacis(y.ad) + '</span><br><span class="soluk kucuk">' + kacis(y.il) + (y.unesco ? ' · UNESCO' : '') + '</span></button></li>';
+    }).join('') || '<li class="soluk kucuk" style="padding:.6rem .2rem">Bu süzgeçlere uyan yer yok.</li>';
+    if (sigdir && secili.length) {
+      harita.fitBounds(L.latLngBounds(secili.map(function (y) { return [y.lat, y.lon]; })).pad(0.15), { maxZoom: 9 });
+    }
+  }
+
+  function git(id) {
+    var y = ARK.yerler.find(function (v) { return v.id === id; });
+    if (!y) return;
+    if (!harita.hasLayer(imler[id])) return;
+    harita.setView([y.lat, y.lon], Math.max(harita.getZoom(), 9));
+    imler[id].openPopup();
+  }
+
+  // Dönem çipleri
+  var cipler = document.getElementById('cipler');
+  cipler.innerHTML = '<button type="button" class="cip" data-donem="">Tümü</button>' +
+    ARK.donemler.map(function (d) {
+      return '<button type="button" class="cip" data-donem="' + d.id + '"><span class="nokta" style="background:' + d.renk + '"></span>' + d.ad + '</button>';
+    }).join('');
+  function cipGuncelle() {
+    cipler.querySelectorAll('.cip').forEach(function (c) {
+      c.setAttribute('aria-pressed', String(c.getAttribute('data-donem') === durum.donem));
+    });
+  }
+  cipler.addEventListener('click', function (e) {
+    var c = e.target.closest('.cip');
+    if (!c) return;
+    durum.donem = c.getAttribute('data-donem');
+    cipGuncelle(); ciz(true);
+  });
+  document.getElementById('komsu').addEventListener('change', function (e) { durum.komsu = e.target.checked; ciz(true); });
+  document.getElementById('unesco').addEventListener('change', function (e) { durum.unesco = e.target.checked; ciz(true); });
+  document.getElementById('ara').addEventListener('input', function (e) { durum.ara = e.target.value.trim(); ciz(false); });
+  document.getElementById('liste').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-id]');
+    if (b) git(b.getAttribute('data-id'));
+  });
+
+  cipGuncelle();
+  ciz(!!durum.donem);
+  if (sorgu.get('yer')) git(sorgu.get('yer'));
+})();
+</script>
+</body>
+</html>

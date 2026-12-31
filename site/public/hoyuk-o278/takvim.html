@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Takvim çevirici — Höyük</title>
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="arac">
+  <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+  <h1>Takvim çevirici</h1>
+  <p class="soluk">Yayınlarda geçen MÖ/MS ve BP tarihlerini birbirine çevirir, yılın Anadolu'da hangi döneme düştüğünü gösterir.</p>
+
+  <div class="kart">
+    <div class="satir">
+      <div>
+        <label for="yil">Yıl</label>
+        <input type="text" id="yil" inputmode="numeric" autocomplete="off" value="1274">
+      </div>
+      <div>
+        <label for="tur">Tür</label>
+        <select id="tur">
+          <option value="MO">MÖ (milattan önce)</option>
+          <option value="MS">MS (milattan sonra)</option>
+          <option value="BP">BP (1950'den geriye)</option>
+        </select>
+      </div>
+    </div>
+    <div class="uyari" id="uyari" aria-live="polite"></div>
+    <ul class="sonuc-liste" id="sonuc" aria-live="polite"></ul>
+  </div>
+
+  <div class="not">
+    <p><b>BP</b> (Before Present), "günümüzden önce" demektir; "günümüz" olarak 1950 yılı alınır. Takvimde sıfır yılı olmadığı için MÖ 1'in ertesi yılı MS 1'dir; hesap buna göre yapılır.</p>
+    <p style="margin:0">Bu araç takvim yıllarını çevirir. Laboratuvardan gelen kalibre edilmemiş radyokarbon yaşı (örneğin "9500 ± 40 BP") doğrudan takvim yılına çevrilemez; önce kalibrasyon gerekir.</p>
+  </div>
+</main>
+<script src="veri.js"></script>
+<script src="araclar.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var yil = document.getElementById('yil'), tur = document.getElementById('tur');
+  var sonuc = document.getElementById('sonuc'), uyari = document.getElementById('uyari');
+  var BUGUN = new Date().getFullYear();
+  function bin(n) { return n.toLocaleString('tr-TR'); }
+  function satir(a, b) { return '<li><span>' + a + '</span><span>' + b + '</span></li>'; }
+
+  function hesapla() {
+    uyari.textContent = ''; sonuc.innerHTML = '';
+    var ham = yil.value.replace(/[.\s]/g, '');
+    if (!ham) return;
+    if (!/^\d+$/.test(ham)) { uyari.textContent = 'Yılı yalnız rakamla yaz.'; return; }
+    var n = Number(ham), t = tur.value, y, cag;
+    if (t === 'BP') {
+      if (n > 1000000) { uyari.textContent = 'En çok 1.000.000 BP girilebilir.'; return; }
+      var r = ARAC.bpdenYil(n); y = r.yil; cag = r.cag;
+    } else {
+      if (n < 1) { uyari.textContent = 'Takvimde sıfır yılı yoktur; 1 ya da daha büyük bir yıl yaz.'; return; }
+      if (n > 1000000 || (t === 'MS' && n > BUGUN)) { uyari.textContent = t === 'MS' ? 'Bu yıl henüz gelmedi.' : 'En çok MÖ 1.000.000 girilebilir.'; return; }
+      y = n; cag = t;
+    }
+    var ek = cag === 'MO' ? 'MÖ ' : 'MS ';
+    var bp = ARAC.bpHesapla(y, cag);
+    var h = satir('Takvim yılı', ek + bin(y));
+    h += satir('BP', bp >= 0 ? bin(bp) + ' BP' : '1950\'den sonra (BP kullanılmaz)');
+    h += satir('Bugünden', bin(ARAC.kacYilOnce(y, cag, BUGUN)) + ' yıl önce');
+    h += satir('Yüzyıl', ek + ARAC.yuzyil(y) + '. yüzyıl');
+    h += satir('Binyıl', ek + ARAC.binyil(y) + '. binyıl');
+    var d = ARAC.donemleri(ARAC.isaretli(y, cag), ARK.donemler);
+    h += satir('Anadolu\'da dönem', d.length ? d.map(function (p) {
+      return '<a href="zaman.html#' + p.id + '"><span class="nokta" style="background:' + p.renk + '"></span>' + p.ad + '</a>';
+    }).join('<br>') : '—');
+    sonuc.innerHTML = h;
+  }
+  yil.addEventListener('input', hesapla);
+  tur.addEventListener('change', hesapla);
+  hesapla();
+})();
+</script>
+</body>
+</html>

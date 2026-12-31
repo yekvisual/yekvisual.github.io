@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Roma rakamı çevirici — Höyük</title>
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="arac">
+  <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+  <h1>Roma rakamı çevirici</h1>
+  <p class="soluk">Bir kutuya yaz, diğeri kendiliğinden dolar.</p>
+
+  <div class="kart">
+    <div class="satir">
+      <div><label for="sayi">Sayı (1 – 3.999.999)</label><input type="text" id="sayi" inputmode="numeric" autocomplete="off" value="1453"></div>
+      <div><label for="roma">Roma rakamı</label><input type="text" id="roma" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    </div>
+    <div class="sonuc" id="sonuc" aria-live="polite"></div>
+    <div class="uyari" id="uyari" aria-live="polite"></div>
+  </div>
+
+  <div class="not">
+    <p>Yazıtlarda 4 sık sık <b>IIII</b>, 9 ise <b>VIIII</b> biçiminde yazılır; çıkarmalı yazım (IV, IX) sonradan kural hâline gelmiştir. Araç iki biçimi de okur ve bugünkü olağan yazımı ayrıca gösterir.</p>
+    <p style="margin:0">4000 ve üstünde, üstü çizgili harfler bin katı anlamına gelir: <span class="ustcizgi">V</span> = 5000.</p>
+  </div>
+</main>
+<script src="araclar.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var sayi = document.getElementById('sayi'), roma = document.getElementById('roma');
+  var sonuc = document.getElementById('sonuc'), uyari = document.getElementById('uyari');
+
+  function goster(r) {
+    sonuc.innerHTML = (r.binler ? '<span class="ustcizgi">' + r.binler + '</span>' : '') + r.kalan;
+  }
+  function sayidan() {
+    uyari.textContent = '';
+    var ham = sayi.value.replace(/[.\s]/g, '');
+    if (!ham) { sonuc.textContent = ''; roma.value = ''; return; }
+    var n = /^\d+$/.test(ham) ? Number(ham) : NaN, r = ARAC.romaYaz(n);
+    if (!r) {
+      sonuc.textContent = ''; roma.value = '';
+      uyari.textContent = '1 ile 3.999.999 arasında bir tam sayı yaz. Roma rakamlarında sıfır yoktur.';
+      return;
+    }
+    goster(r);
+    roma.value = r.binler ? '' : r.kalan;   // üstü çizgili yazım kutuya sığmaz, yalnız sonuçta gösterilir
+  }
+  function romadan() {
+    uyari.textContent = '';
+    var r = ARAC.romaOku(roma.value);
+    if (r.hata === 'bos') { sonuc.textContent = ''; sayi.value = ''; return; }
+    if (r.hata) {
+      sonuc.textContent = ''; sayi.value = '';
+      uyari.textContent = r.hata === 'harf' ? 'Yalnız I, V, X, L, C, D, M harfleri kullanılır.' : 'Bu diziliş geçerli bir Roma rakamı değil.';
+      return;
+    }
+    sayi.value = r.deger;
+    sonuc.textContent = r.deger.toLocaleString('tr-TR');
+    if (!r.ayni && r.olagan) uyari.textContent = 'Olağan yazımı: ' + r.olagan;
+  }
+  sayi.addEventListener('input', sayidan);
+  roma.addEventListener('input', romadan);
+  sayidan();
+})();
+</script>
+</body>
+</html>

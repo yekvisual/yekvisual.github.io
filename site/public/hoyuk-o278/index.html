@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Höyük — Anadolu arkeolojisi</title>
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body>
+<main>
+  <section class="kahraman">
+    <h1>Anadolu'nun on iki bin yılı, tek bir haritada</h1>
+    <p>Göbeklitepe'den Osmanlı'ya ören yerlerini haritada gez, dönemleri zaman çizelgesinde yan yana gör, arkeoloji araçlarını dene.</p>
+    <div class="dugmeler">
+      <a class="dugme" href="harita.html">Haritayı aç</a>
+      <a class="dugme ikincil" href="zaman.html">Zaman çizelgesi</a>
+    </div>
+  </section>
+
+  <div class="sayilar" id="sayilar"></div>
+
+  <section class="bolum">
+    <h2>Dönemler</h2>
+    <div class="serit-onizleme" id="serit" aria-hidden="true"></div>
+    <div class="izgara" id="donemler"></div>
+  </section>
+
+  <section class="bolum">
+    <h2>Araçlar</h2>
+    <div class="izgara">
+      <a class="kart" href="roma.html"><h3>Roma rakamı çevirici</h3><p class="soluk kucuk">Sayıyı Roma rakamına, yazıttaki rakamı sayıya çevir.</p></a>
+      <a class="kart" href="takvim.html"><h3>Takvim çevirici</h3><p class="soluk kucuk">MÖ/MS ile BP arasında geçiş; yılın denk geldiği dönem.</p></a>
+      <a class="kart" href="araclar.html"><h3>Tüm araçlar</h3><p class="soluk kucuk">Hazır olanlar ve sırada bekleyenler.</p></a>
+    </div>
+  </section>
+</main>
+<script src="veri.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var anadolu = ARK.yerler.filter(function (y) { return !y.komsu; });
+  var unesco = anadolu.filter(function (y) { return y.unesco; });
+  document.getElementById('sayilar').innerHTML =
+    '<div><b>' + anadolu.length + '</b><span class="soluk kucuk">Anadolu\'da ören yeri</span></div>' +
+    '<div><b>' + (ARK.yerler.length - anadolu.length) + '</b><span class="soluk kucuk">komşu uygarlık merkezi</span></div>' +
+    '<div><b>' + ARK.donemler.length + '</b><span class="soluk kucuk">dönem</span></div>' +
+    '<div><b>' + unesco.length + '</b><span class="soluk kucuk">UNESCO Dünya Mirası</span></div>';
+
+  // Şerit: Neolitik'ten itibaren, süreyle orantılı
+  var gorunen = ARK.donemler.filter(function (d) { return d.id !== 'paleolitik'; });
+  document.getElementById('serit').innerHTML = gorunen.map(function (d) {
+    return '<span style="flex:' + (d.bit - d.bas) + ';background:' + d.renk + '"></span>';
+  }).join('');
+
+  document.getElementById('donemler').innerHTML = ARK.donemler.map(function (d) {
+    var n = ARK.yerler.filter(function (y) { return y.donem.indexOf(d.id) > -1; }).length;
+    return '<a class="kart" href="zaman.html#' + d.id + '"><h3><span class="nokta" style="background:' + d.renk + '"></span>' + d.ad + '</h3>' +
+      '<p class="soluk kucuk">' + ARK.aralikYaz(d) + '</p><p class="kucuk" style="margin:0">' + n + ' yer</p></a>';
+  }).join('');
+})();
+</script>
+</body>
+</html>
