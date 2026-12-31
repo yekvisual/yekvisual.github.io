@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Buluntu fişi — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+<style>@page { size: A5 landscape; margin: 10mm; }</style>
+</head>
+<body data-bolum="araclar">
+<main class="arac orta">
+  <div class="yazdirma">
+    <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+    <h1>Buluntu fişi</h1>
+    <p class="soluk">Formu doldur, fişi yazdır ya da PDF olarak kaydet. Yazdıkların yalnız bu tarayıcıda kalır; hiçbir yere gönderilmez.</p>
+  </div>
+  <div class="iki">
+    <div class="kart yazdirma" id="form"></div>
+    <div>
+      <div class="fis" id="fis"></div>
+      <div class="dugmeler yazdirma">
+        <button type="button" class="dugme kucuk" id="yazdir">Yazdır / PDF</button>
+        <button type="button" class="dugme kucuk ikincil" id="temizle">Formu temizle</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="veri.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  // [anahtar, etiket, form türü, fişteki genişlik]
+  var ALAN = [
+    ['kazi', 'Kazı / alan', 'metin', 'g2'], ['yil', 'Yıl', 'metin', ''], ['no', 'Buluntu no', 'metin', ''],
+    ['acma', 'Açma', 'metin', ''], ['plankare', 'Plankare', 'metin', ''], ['tabaka', 'Tabaka / birim', 'metin', ''], ['tarih', 'Tarih', 'tarih', ''],
+    ['tur', 'Buluntu türü', 'metin', 'g2'], ['malzeme', 'Malzeme', 'secim', ''], ['donem', 'Dönem', 'donem', ''],
+    ['x', 'X (m)', 'metin', ''], ['y', 'Y (m)', 'metin', ''], ['kot', 'Kot (m)', 'metin', ''], ['durum', 'Korunma', 'durum', ''],
+    ['olcu', 'Ölçüler (uz. × gen. × kal., çap, ağırlık)', 'metin', 'g2'], ['bulan', 'Bulan / kaydeden', 'metin', 'g2'],
+    ['tanim', 'Tanım', 'uzun', 'g4'], ['notlar', 'Notlar', 'uzun', 'g4']
+  ];
+  var MALZEME = ['', 'Pişmiş toprak', 'Taş', 'Obsidyen / çakmaktaşı', 'Kemik', 'Metal: bakır / tunç', 'Metal: demir', 'Metal: altın / gümüş', 'Cam', 'Ahşap', 'Sikke', 'Diğer'];
+  var DURUM = ['', 'Tam', 'Tümlenebilir', 'Parça', 'Çok aşınmış'];
+  var ANAHTAR = 'hoyuk-fis';
+  var kayit = {};
+  try { kayit = JSON.parse(localStorage.getItem(ANAHTAR) || '{}'); } catch (e) { kayit = {}; }
+
+  function kacis(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function secenek(l) { return l.map(function (o) { return '<option>' + kacis(o) + '</option>'; }).join(''); }
+
+  var form = document.getElementById('form');
+  form.innerHTML = ALAN.map(function (a) {
+    var id = 'f-' + a[0], g;
+    if (a[2] === 'uzun') g = '<textarea id="' + id + '" rows="2"></textarea>';
+    else if (a[2] === 'secim') g = '<select id="' + id + '">' + secenek(MALZEME) + '</select>';
+    else if (a[2] === 'durum') g = '<select id="' + id + '">' + secenek(DURUM) + '</select>';
+    else if (a[2] === 'donem') g = '<select id="' + id + '">' + secenek([''].concat(ARK.donemler.map(function (d) { return d.ad; }))) + '</select>';
+    else g = '<input type="' + (a[2] === 'tarih' ? 'date' : 'text') + '" id="' + id + '" style="width:100%">';
+    return '<div style="margin-bottom:.6rem"><label for="' + id + '">' + a[1] + '</label>' + g + '</div>';
+  }).join('');
+
+  function deger(a) {
+    var v = document.getElementById('f-' + a[0]).value;
+    if (a[2] === 'tarih' && v) { var p = v.split('-'); return p[2] + '.' + p[1] + '.' + p[0]; }
+    return v;
+  }
+  function ciz() {
+    var h = '<h3><span>BULUNTU FİŞİ</span><span>' + kacis(deger(ALAN[0])) + '</span></h3><dl>';
+    ALAN.forEach(function (a) {
+      h += '<div class="' + a[3] + '"><dt>' + a[1] + '</dt><dd>' + kacis(deger(a)) + '</dd></div>';
+      kayit[a[0]] = document.getElementById('f-' + a[0]).value;
+    });
+    document.getElementById('fis').innerHTML = h + '</dl>';
+    try { localStorage.setItem(ANAHTAR, JSON.stringify(kayit)); } catch (e) { /* saklanamazsa form yine çalışır */ }
+  }
+  ALAN.forEach(function (a) {
+    var el = document.getElementById('f-' + a[0]);
+    if (kayit[a[0]]) el.value = kayit[a[0]];
+    el.addEventListener('input', ciz);
+  });
+  if (!kayit.yil) document.getElementById('f-yil').value = new Date().getFullYear();
+  document.getElementById('yazdir').addEventListener('click', function () { window.print(); });
+  document.getElementById('temizle').addEventListener('click', function () {
+    ALAN.forEach(function (a) { document.getElementById('f-' + a[0]).value = ''; });
+    ciz();
+  });
+  ciz();
+})();
+</script>
+</body>
+</html>

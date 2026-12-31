@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Gezi rotası — Höyük</title>
+<link rel="stylesheet" href="kutuphane/leaflet.css">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="genis">
+  <div class="harita-duzen">
+    <aside class="harita-yan">
+      <p class="kucuk" style="margin:0 0 .3rem"><a href="araclar.html">← Araçlar</a></p>
+      <h1 style="font-size:1.4rem">Gezi rotası</h1>
+      <p class="soluk kucuk">Gitmek istediğin yerleri işaretle. İlk işaretlediğin başlangıç sayılır; gerisi toplam yol en kısa olacak biçimde sıralanır.</p>
+      <div id="sonuc"></div>
+      <label for="ara" style="margin-top:.8rem">Yer ara</label>
+      <input type="search" id="ara" placeholder="Ad ya da il" autocomplete="off">
+      <ul class="yer-liste" id="liste"></ul>
+    </aside>
+    <div id="harita" role="application" aria-label="Rota haritası"></div>
+  </div>
+</main>
+<script src="kutuphane/leaflet.js"></script>
+<script src="veri.js"></script>
+<script src="araclar.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var yerler = ARK.yerler.filter(function (y) { return !y.komsu; }).sort(function (a, b) { return a.ad.localeCompare(b.ad, 'tr'); });
+  var secili = [];   // seçim sırasıyla kimlikler
+  var ilk = new URLSearchParams(location.search).get('yerler');
+  if (ilk) ilk.split(',').forEach(function (id) { if (yerler.some(function (y) { return y.id === id; }) && secili.indexOf(id) < 0) secili.push(id); });
+
+  var harita = L.map('harita').setView([38.8, 35.2], 6);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları'
+  }).addTo(harita);
+  var katman = L.layerGroup().addTo(harita);
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function bul(id) { return yerler.find(function (y) { return y.id === id; }); }
+  function km(n) { return Math.round(n).toLocaleString('tr-TR') + ' km'; }
+
+  function ciz(sigdir) {
+    katman.clearLayers();
+    var noktalar = secili.map(bul), sira = noktalar.length ? ARAC.rotaSirala(noktalar) : [];
+    var rota = sira.map(function (i) { return noktalar[i]; });
+    var secilmemis = yerler.filter(function (y) { return secili.indexOf(y.id) < 0; });
+    secilmemis.forEach(function (y) {
+      L.circleMarker([y.lat, y.lon], { radius: 6, weight: 1.5, color: '#fff', fillColor: '#8a7c6c', fillOpacity: .9 })
+        .bindTooltip(y.ad, { direction: 'top' }).on('click', function () { degistir(y.id); }).addTo(katman);
+    });
+    if (rota.length > 1) L.polyline(rota.map(function (y) { return [y.lat, y.lon]; }), { color: '#a4452c', weight: 3, opacity: .85 }).addTo(katman);
+    rota.forEach(function (y, i) {
+      L.marker([y.lat, y.lon], { icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+        html: '<div style="width:26px;height:26px;border-radius:50%;background:#a4452c;color:#fff;font:700 13px/26px sans-serif;text-align:center;border:2px solid #fff;box-sizing:border-box;line-height:22px">' + (i + 1) + '</div>' }) })
+        .bindTooltip(y.ad, { direction: 'top', offset: [0, -10] }).on('click', function () { degistir(y.id); }).addTo(katman);
+    });
+
+    var s = document.getElementById('sonuc');
+    if (!rota.length) s.innerHTML = '<p class="kucuk" style="margin:.5rem 0 0">Henüz yer seçilmedi. Listeden ya da haritadan seç.</p>';
+    else {
+      var toplam = ARAC.yolBoyu(noktalar, sira), h = '<ol style="padding-left:1.3rem;margin:.4rem 0">';
+      rota.forEach(function (y, i) {
+        h += '<li><b>' + kacis(y.ad) + '</b> <span class="soluk kucuk">' + kacis(y.il) + (i ? ' · önceki duraktan ' + km(ARAC.uzaklikKm(rota[i - 1], y)) : ' · başlangıç') + '</span></li>';
+      });
+      h += '</ol>';
+      if (rota.length > 1) h += '<p style="margin:.3rem 0"><b>Toplam ' + km(toplam) + '</b> <span class="soluk kucuk">(kuş uçuşu)</span></p>' +
+        '<p class="soluk kucuk" style="margin:0">Karayolu mesafesi bundan uzundur; dağlık bölgelerde belirgin biçimde.</p>';
+      h += '<div class="dugmeler">';
+      if (rota.length > 1 && rota.length <= 10) h += '<a class="dugme kucuk" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/' +
+        rota.map(function (y) { return y.lat + ',' + y.lon; }).join('/') + '">Yol tarifini aç</a>';
+      h += '<button type="button" class="dugme kucuk ikincil" id="temizle">Temizle</button></div>';
+      if (rota.length > 10) h += '<p class="soluk kucuk" style="margin:.4rem 0 0">Yol tarifi bağlantısı en çok 10 durak için açılır.</p>';
+      s.innerHTML = h;
+    }
+    listeCiz();
+    history.replaceState(null, '', secili.length ? '?yerler=' + secili.join(',') : location.pathname);
+    if (sigdir && rota.length > 1) harita.fitBounds(L.latLngBounds(rota.map(function (y) { return [y.lat, y.lon]; })).pad(0.2), { maxZoom: 9 });
+  }
+  function listeCiz() {
+    var a = document.getElementById('ara').value.trim().toLocaleLowerCase('tr-TR');
+    document.getElementById('liste').innerHTML = yerler.filter(function (y) {
+      return !a || y.ad.toLocaleLowerCase('tr-TR').indexOf(a) > -1 || y.il.toLocaleLowerCase('tr-TR').indexOf(a) > -1;
+    }).map(function (y) {
+      var var_ = secili.indexOf(y.id) > -1;
+      return '<li><button type="button" data-id="' + y.id + '" aria-pressed="' + var_ + '"><span class="ad">' + (var_ ? '✓ ' : '') + kacis(y.ad) +
+        '</span> <span class="soluk kucuk">' + kacis(y.il) + '</span></button></li>';
+    }).join('');
+  }
+  function degistir(id) {
+    var i = secili.indexOf(id);
+    if (i > -1) secili.splice(i, 1); else secili.push(id);
+    ciz(true);
+  }
+  document.getElementById('liste').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-id]');
+    if (b) degistir(b.getAttribute('data-id'));
+  });
+  document.getElementById('sonuc').addEventListener('click', function (e) {
+    if (e.target.id === 'temizle') { secili = []; ciz(false); }
+  });
+  document.getElementById('ara').addEventListener('input', listeCiz);
+  ciz(true);
+})();
+</script>
+</body>
+</html>

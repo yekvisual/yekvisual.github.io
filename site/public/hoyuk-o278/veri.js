@@ -198,10 +198,12 @@ const ARK = {
 
 ARK.donemBul = function (id) { return ARK.donemler.find(function (d) { return d.id === id; }); };
 
+// Yıl sayısı: dört haneye kadar noktasız (1650), beş haneden itibaren noktalı (10.000)
+ARK.yilSayi = function (n) { return n < 10000 ? String(n) : n.toLocaleString('tr-TR'); };
+
 // İşaretli yılı yazıya çevirir: -3000 -> "MÖ 3000", 395 -> "MS 395"
 ARK.yilYaz = function (y) {
-  var n = Math.abs(y).toLocaleString('tr-TR');
-  return (y < 0 ? 'MÖ ' : 'MS ') + n;
+  return (y < 0 ? 'MÖ ' : 'MS ') + ARK.yilSayi(Math.abs(y));
 };
 ARK.aralikYaz = function (d) {
   return (d.basYazi ? d.basYazi : ARK.yilYaz(d.bas)) + ' – ' + ARK.yilYaz(d.bit);

@@ -1,0 +1,3 @@
+Bu klasördeki yazıtipleri Noto ailesindendir (Noto Sans Old Turkic, Noto Sans Egyptian Hieroglyphs,
+Noto Sans Ugaritic, Noto Sans Phoenician, Noto Sans Lycian) ve SIL Open Font License 1.1 ile dağıtılır.
+Telif: The Noto Project Authors (https://github.com/notofonts). Lisans metni: OFL.txt

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Takvim çevirici — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="ortak.css">
 </head>
 <body data-bolum="araclar">
@@ -64,7 +65,7 @@
     }
     var ek = cag === 'MO' ? 'MÖ ' : 'MS ';
     var bp = ARAC.bpHesapla(y, cag);
-    var h = satir('Takvim yılı', ek + bin(y));
+    var h = satir('Takvim yılı', ek + ARK.yilSayi(y));
     h += satir('BP', bp >= 0 ? bin(bp) + ' BP' : '1950\'den sonra (BP kullanılmaz)');
     h += satir('Bugünden', bin(ARAC.kacYilOnce(y, cag, BUGUN)) + ' yıl önce');
     h += satir('Yüzyıl', ek + ARAC.yuzyil(y) + '. yüzyıl');

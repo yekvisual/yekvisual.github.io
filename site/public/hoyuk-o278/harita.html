@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Harita — Höyük</title>
 <link rel="stylesheet" href="kutuphane/leaflet.css">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="ortak.css">
 </head>
 <body>
@@ -26,6 +27,7 @@
 </main>
 <script src="kutuphane/leaflet.js"></script>
 <script src="veri.js"></script>
+<script src="gorsel-veri.js"></script>
 <script src="ortak.js"></script>
 <script>
 (function () {
@@ -55,17 +57,20 @@
       var p = ARK.donemBul(id);
       return '<a href="zaman.html#' + id + '"><span class="nokta" style="background:' + p.renk + '"></span>' + kacis(p.ad) + '</a>';
     }).join(' · ');
-    return '<div class="balon"><h3>' + kacis(y.ad) + '</h3>' +
+    var g = GORSEL[y.id];
+    return '<div class="balon">' + (g ? '<img src="gorsel/' + g.d + '" alt="" width="480" height="320">' : '') + '<h3>' + kacis(y.ad) + '</h3>' +
       '<div class="soluk kucuk">' + kacis(y.il) + ' · ' + kacis(y.tur) +
       (y.unesco ? ' · <span class="etiket unesco">UNESCO ' + y.unesco + '</span>' : '') + '</div>' +
       '<p>' + kacis(y.ozet) + '</p>' +
-      '<div class="kucuk">' + (y.komsu ? 'Anadolu\'da aynı yıllar: ' : '') + d + '</div></div>';
+      '<div class="kucuk">' + (y.komsu ? 'Anadolu\'da aynı yıllar: ' : '') + d + '</div>' +
+      (y.komsu ? '' : '<div class="kucuk" style="margin-top:.4rem"><a href="rota.html?yerler=' + y.id + '">Rotaya ekle</a></div>') +
+      (g ? '<div class="kunye" style="margin-top:.4rem">Fotoğraf: ' + kacis(g.y) + ', ' + kacis(g.l) + '</div>' : '') + '</div>';
   }
 
   var imler = {};
   ARK.yerler.forEach(function (y) {
     var m = L.circleMarker([y.lat, y.lon], { radius: 8, weight: 2, color: '#fff', fillOpacity: .95 });
-    m.bindPopup(function () { return balon(y); }, { maxWidth: 300 });
+    m.bindPopup(function () { return balon(y); }, { maxWidth: 300, minWidth: 240 });
     m.bindTooltip(y.ad, { direction: 'top', offset: [0, -6] });
     imler[y.id] = m;
   });

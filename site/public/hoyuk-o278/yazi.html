@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Adını antik yazıyla yaz — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="arac">
+  <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+  <h1>Adını antik yazıyla yaz</h1>
+  <p class="soluk">Bir ad ya da kısa bir söz yaz, yazıyı seç. Çeviri harf harf yapılır; dil değil yalnız yazı değişir.</p>
+
+  <div class="kart">
+    <label for="metin">Yazılacak metin</label>
+    <input type="text" id="metin" value="Anadolu" maxlength="60" autocomplete="off">
+    <div class="cipler" id="yazilar" role="group" aria-label="Yazı seç" style="margin-top:.8rem"></div>
+    <div class="soluk kucuk" id="yer"></div>
+    <div class="yazi-sonuc antik" id="sonuc" aria-live="polite"></div>
+    <div class="soluk kucuk" id="yon"></div>
+    <div class="harf-dokum" id="dokum"></div>
+    <div class="uyari" id="uyari" aria-live="polite"></div>
+    <div class="dugmeler"><button type="button" class="dugme kucuk ikincil" id="kopyala">Kopyala</button></div>
+  </div>
+
+  <div class="not" id="not"></div>
+</main>
+<script src="yazi-veri.js"></script>
+<script src="yazi.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var secili = 'gokturk';
+  var metin = document.getElementById('metin'), sonuc = document.getElementById('sonuc');
+  var cipler = document.getElementById('yazilar');
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  cipler.innerHTML = Object.keys(YAZILAR).map(function (id) {
+    return '<button type="button" class="cip" data-id="' + id + '">' + YAZILAR[id].ad + '</button>';
+  }).join('');
+
+  var son = null;
+  function ciz() {
+    var y = YAZILAR[secili];
+    cipler.querySelectorAll('.cip').forEach(function (c) { c.setAttribute('aria-pressed', String(c.getAttribute('data-id') === secili)); });
+    son = YAZI.cevir(metin.value, secili, YAZILAR);
+    document.getElementById('yer').textContent = y.yer;
+    sonuc.dir = son.yon;
+    if (y.kartus) {
+      sonuc.innerHTML = son.kelimeler.map(function (k) {
+        return '<span class="kartus">' + k.map(function (p) { return p.i; }).join('') + '</span>';
+      }).join('');
+    } else sonuc.textContent = son.metin;
+    document.getElementById('yon').textContent = son.metin ? (son.yon === 'rtl' ? '← Sağdan sola okunur' : 'Soldan sağa okunur →') : '';
+    var dokum = document.getElementById('dokum');
+    dokum.dir = son.yon;
+    dokum.innerHTML = son.kelimeler.map(function (k) {
+      return k.map(function (p) { return '<span><b class="antik">' + p.i + '</b><i>' + kacis(p.k) + '</i></span>'; }).join('');
+    }).join('<span class="bosluk"></span>');
+    document.getElementById('uyari').textContent = son.atlanan.length ? 'Karşılığı olmadığı için atlandı: ' + son.atlanan.join(' ') : '';
+    document.getElementById('not').innerHTML = '<p style="margin:0">' + kacis(y.not) + '</p>';
+  }
+  cipler.addEventListener('click', function (e) {
+    var c = e.target.closest('.cip');
+    if (c) { secili = c.getAttribute('data-id'); ciz(); }
+  });
+  metin.addEventListener('input', ciz);
+  document.getElementById('kopyala').addEventListener('click', function (e) {
+    if (!son || !son.metin || !navigator.clipboard) return;
+    navigator.clipboard.writeText(son.metin).then(function () {
+      e.target.textContent = 'Kopyalandı';
+      setTimeout(function () { e.target.textContent = 'Kopyala'; }, 1500);
+    });
+  });
+  ciz();
+})();
+</script>
+</body>
+</html>

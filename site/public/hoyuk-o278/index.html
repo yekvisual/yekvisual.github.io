@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Höyük — Anadolu arkeolojisi</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="ortak.css">
 </head>
 <body>
@@ -27,15 +28,24 @@
   </section>
 
   <section class="bolum">
-    <h2>Araçlar</h2>
-    <div class="izgara">
-      <a class="kart" href="roma.html"><h3>Roma rakamı çevirici</h3><p class="soluk kucuk">Sayıyı Roma rakamına, yazıttaki rakamı sayıya çevir.</p></a>
-      <a class="kart" href="takvim.html"><h3>Takvim çevirici</h3><p class="soluk kucuk">MÖ/MS ile BP arasında geçiş; yılın denk geldiği dönem.</p></a>
-      <a class="kart" href="araclar.html"><h3>Tüm araçlar</h3><p class="soluk kucuk">Hazır olanlar ve sırada bekleyenler.</p></a>
+    <h2>Nereden başlamalı?</h2>
+    <div class="kapilar">
+      <div class="kart"><h3>Merak ediyorum</h3><p class="soluk kucuk" style="margin:0">Gezmek, görmek, büyük resmi anlamak için.</p>
+        <ul><li><a href="harita.html">Ören yeri haritası</a></li><li><a href="zaman.html">Zaman çizelgesi</a></li><li><a href="rota.html">Gezi rotası</a></li><li><a href="yazi.html">Adını antik yazıyla yaz</a></li></ul></div>
+      <div class="kart"><h3>Öğreniyorum, öğretiyorum</h3><p class="soluk kucuk" style="margin:0">Ders ve sınıf için.</p>
+        <ul><li><a href="oyun-donem.html">Hangi dönem? testi</a></li><li><a href="oyun-harita.html">Haritada bul</a></li><li><a href="sozluk.html">Sözlük</a></li><li><a href="roma.html">Roma rakamları</a> · <a href="yunan.html">Yunan sayıları</a></li></ul></div>
+      <div class="kart"><h3>Sahadayım</h3><p class="soluk kucuk" style="margin:0">Kazı ve belgeleme işleri için.</p>
+        <ul><li><a href="harris.html">Harris matrisi çizici</a></li><li><a href="cap.html">Kenar çapı ölçer</a></li><li><a href="c14.html">Radyokarbon kalibrasyonu</a></li><li><a href="olcu.html">Ölçek ve ölçü</a> · <a href="fis.html">Buluntu fişi</a> · <a href="takvim.html">Takvim</a></li></ul></div>
     </div>
+  </section>
+
+  <section class="bolum">
+    <h2>Öne çıkan yerler</h2>
+    <div class="izgara" id="one"></div>
   </section>
 </main>
 <script src="veri.js"></script>
+<script src="gorsel-veri.js"></script>
 <script src="ortak.js"></script>
 <script>
 (function () {
@@ -55,8 +65,15 @@
 
   document.getElementById('donemler').innerHTML = ARK.donemler.map(function (d) {
     var n = ARK.yerler.filter(function (y) { return y.donem.indexOf(d.id) > -1; }).length;
-    return '<a class="kart" href="zaman.html#' + d.id + '"><h3><span class="nokta" style="background:' + d.renk + '"></span>' + d.ad + '</h3>' +
+    return '<a class="kart" href="donem.html?id=' + d.id + '"><h3><span class="nokta" style="background:' + d.renk + '"></span>' + d.ad + '</h3>' +
       '<p class="soluk kucuk">' + ARK.aralikYaz(d) + '</p><p class="kucuk" style="margin:0">' + n + ' yer</p></a>';
+  }).join('');
+
+  var one = ['gobeklitepe', 'catalhoyuk', 'hattusa', 'gordion', 'efes', 'nemrut', 'ani', 'edirne'];
+  document.getElementById('one').innerHTML = one.map(function (id) {
+    var y = ARK.yerler.find(function (v) { return v.id === id; }), g = GORSEL[id], d = ARK.donemBul(y.donem[0]);
+    return '<a class="kart gorselli" href="harita.html?yer=' + id + '">' + (g ? '<img src="gorsel/' + g.d + '" alt="" loading="lazy" width="480" height="320">' : '') +
+      '<div class="ic"><h3>' + y.ad + '</h3><p class="soluk kucuk" style="margin:0"><span class="nokta" style="background:' + d.renk + '"></span>' + d.ad + ' · ' + y.il + '</p></div></a>';
   }).join('');
 })();
 </script>

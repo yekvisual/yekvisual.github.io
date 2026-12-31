@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sözlük — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body>
+<main class="arac">
+  <h1>Arkeoloji sözlüğü</h1>
+  <p class="soluk">Kazı raporlarında, müze etiketlerinde ve bu sitede geçen terimler.</p>
+  <label for="ara">Terim ara</label>
+  <input type="search" id="ara" placeholder="Örneğin: höyük, stratigrafi" autocomplete="off">
+  <div class="cipler" id="alanlar" role="group" aria-label="Alana göre süz"></div>
+  <p class="soluk kucuk" id="sayac" aria-live="polite"></p>
+  <dl class="sozluk" id="liste"></dl>
+</main>
+<script src="sozluk-veri.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var ALAN = { '': 'Tümü', kazi: 'Kazı', tarihleme: 'Tarihleme', mimari: 'Mimari', buluntu: 'Buluntu', yazi: 'Yazı', genel: 'Genel' };
+  var secili = '', ara = document.getElementById('ara'), cipler = document.getElementById('alanlar');
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function kimlik(t) { return 't-' + t.toLocaleLowerCase('tr-TR').replace(/[^a-zçğıöşü0-9]+/g, '-'); }
+  cipler.innerHTML = Object.keys(ALAN).map(function (k) { return '<button type="button" class="cip" data-alan="' + k + '">' + ALAN[k] + '</button>'; }).join('');
+  var sirali = SOZLUK.slice().sort(function (a, b) { return a[0].localeCompare(b[0], 'tr'); });
+  function ciz() {
+    var a = ara.value.trim().toLocaleLowerCase('tr-TR');
+    cipler.querySelectorAll('.cip').forEach(function (c) { c.setAttribute('aria-pressed', String(c.getAttribute('data-alan') === secili)); });
+    var l = sirali.filter(function (t) {
+      return (!secili || t[2] === secili) && (!a || t[0].toLocaleLowerCase('tr-TR').indexOf(a) > -1 || t[1].toLocaleLowerCase('tr-TR').indexOf(a) > -1);
+    });
+    var h = '', harf = '';
+    l.forEach(function (t) {
+      var b = t[0][0].toLocaleUpperCase('tr-TR');
+      if (b !== harf && !a) { harf = b; h += '<div class="harf-bas">' + harf + '</div>'; }
+      h += '<dt id="' + kimlik(t[0]) + '">' + kacis(t[0]) + ' <span class="etiket">' + ALAN[t[2]] + '</span></dt><dd>' + kacis(t[1]) + '</dd>';
+    });
+    document.getElementById('liste').innerHTML = h || '<p class="soluk">Bu aramaya uyan terim yok.</p>';
+    document.getElementById('sayac').textContent = l.length + ' terim';
+  }
+  ara.addEventListener('input', ciz);
+  cipler.addEventListener('click', function (e) { var c = e.target.closest('.cip'); if (c) { secili = c.getAttribute('data-alan'); ciz(); } });
+  ciz();
+  if (location.hash) { var el = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); }
+})();
+</script>
+</body>
+</html>

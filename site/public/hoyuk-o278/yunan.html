@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Yunan harfli sayılar — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="arac">
+  <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+  <h1>Yunan harfli sayılar</h1>
+  <p class="soluk">Helenistik ve Roma dönemi yazıtlarında, sikkelerde ve papirüslerde sayılar harflerle yazılır. Bir kutuya yaz, diğeri dolar.</p>
+
+  <div class="kart">
+    <div class="satir">
+      <div><label for="sayi">Sayı (1 – 9999)</label><input type="text" id="sayi" inputmode="numeric" autocomplete="off" value="241"></div>
+      <div><label for="harf">Harfli yazım</label><input type="text" id="harf" autocomplete="off" spellcheck="false" lang="el"></div>
+    </div>
+    <div class="sonuc" id="sonuc" aria-live="polite" lang="el"></div>
+    <div class="uyari" id="uyari" aria-live="polite"></div>
+  </div>
+
+  <div class="kart">
+    <h2>Harflerin değerleri</h2>
+    <table class="cizelge" id="tablo" lang="el"></table>
+  </div>
+
+  <div class="not">
+    <p>24 harfe üç eski harf eklenir: 6 için <b lang="el">ϛ</b> (stigma, daha eski biçimi digamma <span lang="el">ϝ</span>), 90 için <b lang="el">ϟ</b> (koppa), 900 için <b lang="el">ϡ</b> (sampi). Sayının sonuna konan <b>ʹ</b> işareti harflerin sayı olduğunu, başa konan <b>͵</b> ise bin katını gösterir: <span lang="el">͵β</span> = 2000.</p>
+    <p style="margin:0">Yazıtlarda harfler büyük yazılır ve sıra bazen küçükten büyüğe olur; araç bu yazımları da okur.</p>
+  </div>
+</main>
+<script src="araclar.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var sayi = document.getElementById('sayi'), harf = document.getElementById('harf');
+  var sonuc = document.getElementById('sonuc'), uyari = document.getElementById('uyari');
+  function sayidan() {
+    uyari.textContent = '';
+    var ham = sayi.value.replace(/[.\s]/g, '');
+    if (!ham) { sonuc.textContent = ''; harf.value = ''; return; }
+    var r = /^\d+$/.test(ham) ? ARAC.yunanYaz(Number(ham)) : null;
+    if (!r) { sonuc.textContent = ''; harf.value = ''; uyari.textContent = '1 ile 9999 arasında bir tam sayı yaz.'; return; }
+    sonuc.textContent = r; harf.value = r;
+  }
+  function harften() {
+    uyari.textContent = '';
+    var r = ARAC.yunanOku(harf.value);
+    if (r.hata === 'bos') { sonuc.textContent = ''; sayi.value = ''; return; }
+    if (r.hata) {
+      sonuc.textContent = ''; sayi.value = '';
+      uyari.textContent = { harf: 'Sayı değeri olmayan bir işaret var. Yunan harfleriyle yaz.', bin: 'Bin işaretinden sonra 1–9 değerinde bir harf gelir.',
+        yinelenen: 'Aynı basamaktan iki harf var (örneğin iki birler harfi).' }[r.hata];
+      return;
+    }
+    sayi.value = r.deger;
+    sonuc.textContent = r.deger.toLocaleString('tr-TR');
+    if (!r.ayni) uyari.textContent = 'Olağan yazımı: ' + r.olagan;
+  }
+  sayi.addEventListener('input', sayidan);
+  harf.addEventListener('input', harften);
+
+  var h = '<tr><th>Birler</th><th>Onlar</th><th>Yüzler</th></tr>';
+  for (var i = 1; i <= 9; i++) {
+    h += '<tr>' + [i, i * 10, i * 100].map(function (n) {
+      return '<td><b style="font-size:1.15rem">' + ARAC.yunanYaz(n).replace(/\u02B9/, '') + '</b> <span class="soluk">' + n + '</span></td>';
+    }).join('') + '</tr>';
+  }
+  document.getElementById('tablo').innerHTML = h;
+  sayidan();
+})();
+</script>
+</body>
+</html>

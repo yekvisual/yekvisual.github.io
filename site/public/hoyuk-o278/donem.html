@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dönem — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="zaman">
+<main id="govde"></main>
+<script src="veri.js"></script>
+<script src="donem-veri.js"></script>
+<script src="gorsel-veri.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var id = new URLSearchParams(location.search).get('id');
+  var d = ARK.donemBul(id) || ARK.donemler[1], i = ARK.donemler.indexOf(d);
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  document.title = d.ad + ' — Höyük';
+  var yerler = ARK.yerler.filter(function (y) { return y.donem.indexOf(d.id) > -1; });
+  var anadolu = yerler.filter(function (y) { return !y.komsu; }), komsuYer = yerler.filter(function (y) { return y.komsu; });
+  function kartlar(l) {
+    return '<div class="izgara">' + l.map(function (y) {
+      var g = GORSEL[y.id];
+      return '<a class="kart gorselli" href="harita.html?yer=' + y.id + '">' +
+        (g ? '<img src="gorsel/' + g.d + '" alt="' + kacis(y.ad) + '" loading="lazy" width="480" height="320">' : '') +
+        '<div class="ic"><h3>' + kacis(y.ad) + '</h3><p class="soluk kucuk" style="margin:0 0 .4rem">' + kacis(y.il) +
+        (y.unesco ? ' · <span class="etiket unesco">UNESCO ' + y.unesco + '</span>' : '') + '</p><p class="kucuk" style="margin:0">' + kacis(y.ozet) + '</p></div></a>';
+    }).join('') + '</div>';
+  }
+  var cagdas = [];
+  ARK.komsu.forEach(function (s) {
+    s.ogeler.forEach(function (o) { if (o.bas < d.bit && o.bit > d.bas) cagdas.push('<li><b>' + kacis(s.serit) + ':</b> ' + kacis(o.ad) + ' <span class="soluk kucuk">' + ARK.aralikYaz(o) + '</span> — ' + kacis(o.not) + '</li>'); });
+  });
+  var once = ARK.donemler[i - 1], sonra = ARK.donemler[i + 1];
+  document.getElementById('govde').innerHTML =
+    '<p class="kucuk"><a href="zaman.html#' + d.id + '">← Zaman çizelgesi</a></p>' +
+    '<h1><span class="nokta" style="background:' + d.renk + '"></span>' + kacis(d.ad) + '</h1>' +
+    '<p class="soluk" style="font-size:1.1rem">' + ARK.aralikYaz(d) + '</p>' +
+    '<p style="max-width:46rem;font-size:1.08rem">' + kacis(d.ozet) + '</p>' +
+    '<section class="bolum"><h2>Öne çıkanlar</h2><ul style="max-width:46rem">' + (DONEM_EK[d.id] || []).map(function (m) { return '<li style="margin:.35rem 0">' + kacis(m) + '</li>'; }).join('') + '</ul></section>' +
+    '<section class="bolum"><h2>Bu dönemden yerler</h2>' + kartlar(anadolu) +
+    '<div class="dugmeler"><a class="dugme" href="harita.html?donem=' + d.id + '">Haritada göster</a></div></section>' +
+    (cagdas.length ? '<section class="bolum"><h2>Aynı yıllarda komşu uygarlıklar</h2><ul style="max-width:46rem">' + cagdas.join('') + '</ul>' + (komsuYer.length ? kartlar(komsuYer) : '') + '</section>' : '') +
+    '<div class="oncesonra">' + (once ? '<a class="dugme ikincil" href="donem.html?id=' + once.id + '">← ' + kacis(once.ad) + '</a>' : '<span></span>') +
+    (sonra ? '<a class="dugme ikincil" href="donem.html?id=' + sonra.id + '">' + kacis(sonra.ad) + ' →</a>' : '<span></span>') + '</div>' +
+    '<p class="kunye" style="margin-top:1.5rem">Fotoğrafların yazar ve lisans bilgisi: <a href="gorseller.html">Görsel künyeleri</a></p>';
+})();
+</script>
+</body>
+</html>

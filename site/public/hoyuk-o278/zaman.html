@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Zaman çizelgesi — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="ortak.css">
 </head>
 <body>
@@ -108,7 +109,8 @@
       '<p class="soluk">' + ARK.aralikYaz(d) + (d.basYazi ? '' : ' · ' + sure(d.bas, d.bit)) + '</p><p>' + kacis(d.ozet) + '</p>' +
       '<h3>Bu dönemden yerler</h3>' + liste(anadolu) +
       (komsu.length ? '<h3>Aynı yıllarda komşu uygarlıklar</h3>' + liste(komsu) : '') +
-      '<a class="dugme" href="harita.html?donem=' + d.id + '">Haritada göster</a>';
+      '<div class="dugmeler"><a class="dugme" href="donem.html?id=' + d.id + '">Dönem sayfası</a>' +
+      '<a class="dugme ikincil" href="harita.html?donem=' + d.id + '">Haritada göster</a></div>';
   }
 
   function sec(yeni, kaydirilsin) {

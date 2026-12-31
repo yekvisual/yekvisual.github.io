@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Radyokarbon kalibrasyonu — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="arac">
+  <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+  <h1>Radyokarbon kalibrasyonu</h1>
+  <p class="soluk">Laboratuvarın verdiği radyokarbon yaşını (örneğin "3000 ± 30 BP") takvim yılı aralığına çevirir.</p>
+
+  <div class="kart">
+    <h2>Kalibrasyon</h2>
+    <div class="satir">
+      <div><label for="yas">Radyokarbon yaşı (BP)</label><input type="text" id="yas" inputmode="numeric" value="3000"></div>
+      <div><label for="sigma">Hata payı (± yıl, 1σ)</label><input type="text" id="sigma" inputmode="numeric" value="30"></div>
+    </div>
+    <div class="uyari" id="uyari" aria-live="polite"></div>
+    <svg class="cizim" id="grafik" viewBox="0 0 640 230" role="img" aria-label="Takvim yılına göre olasılık dağılımı"></svg>
+    <table class="cizelge" id="sonuc" style="margin-top:.6rem"></table>
+  </div>
+
+  <div class="kart">
+    <h2>Bozunma hesabı</h2>
+    <p class="kucuk soluk">Canlı öldükten sonra içindeki karbon-14 azalır. Kalan orandan yaş, kalibrasyon öncesi kaba bir değer olarak hesaplanır.</p>
+    <label for="oran">Kalan karbon-14: <b id="oranYazi"></b></label>
+    <input type="range" id="oran" min="1" max="100" value="50" step="1" style="width:100%">
+    <ul class="sonuc-liste" id="bozunma"></ul>
+  </div>
+
+  <div class="not">
+    <p>Atmosferdeki karbon-14 oranı zaman içinde sabit kalmadığı için radyokarbon yaşı takvim yılına eşit değildir. Kalibrasyon, yaşı ağaç halkaları gibi bağımsız kayıtlardan çıkarılmış bir eğriyle karşılaştırır. Burada kuzey yarımküre atmosfer eğrisi <b>IntCal20</b> kullanılır (Reimer ve diğerleri 2020, <i>Radiocarbon</i> 62).</p>
+    <p style="margin:0">Araç öğrenme ve hızlı denetim içindir. Deniz kabuğu gibi deniz kaynaklı örnekler ve güney yarımküre için başka eğriler gerekir; yayında OxCal ya da CALIB sonucunu kullan.</p>
+  </div>
+</main>
+<script src="veri/intcal20.js"></script>
+<script src="c14.js"></script>
+<script src="araclar.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  function bin(n) { return Math.round(n).toLocaleString('tr-TR'); }
+  function yilSayi(n) { return n < 10000 ? String(n) : n.toLocaleString('tr-TR'); }
+  function yil(bp) { var r = ARAC.bpdenYil(Math.round(bp)); return (r.cag === 'MO' ? 'MÖ ' : 'MS ') + yilSayi(r.yil); }
+  function aralikSatir(a) {
+    return a.slice().sort(function (x, y) { return y.bas - x.bas; }).map(function (x) {
+      return '<tr><td>' + yil(x.bit) + ' – ' + yil(x.bas) + '</td><td class="soluk">' + bin(x.bit) + '–' + bin(x.bas) + ' cal BP</td><td class="sayi">%' +
+        (x.pay * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + '</td></tr>';
+    }).join('');
+  }
+  function hesapla() {
+    var yas = Number(document.getElementById('yas').value.replace(/[.\s]/g, '')), sigma = Number(document.getElementById('sigma').value.replace(/[.\s]/g, ''));
+    var uyari = document.getElementById('uyari'), grafik = document.getElementById('grafik'), sonuc = document.getElementById('sonuc');
+    uyari.textContent = ''; grafik.innerHTML = ''; sonuc.innerHTML = '';
+    if (!isFinite(yas) || !isFinite(sigma) || !document.getElementById('yas').value.trim()) { uyari.textContent = 'Yaş ve hata payını rakamla yaz.'; return; }
+    var r = C14.kalibre(yas, sigma, INTCAL20);
+    if (r.hata) {
+      uyari.textContent = { girdi: 'Hata payı sıfırdan büyük olmalı.', aralik: 'Bu yaş IntCal20 eğrisinin kapsadığı aralığın (yaklaşık 0–50.000 BP) dışında.',
+        sinir: 'Yaş eğrinin ucuna çok yakın; güvenilir bir aralık verilemiyor.' }[r.hata];
+      return;
+    }
+    // Grafik: yalnız olasılığın görünür olduğu bölüm
+    var enP = Math.max.apply(null, r.p), i0 = 0, i1 = r.p.length - 1;
+    while (r.p[i0] < enP * 0.002) i0++;
+    while (r.p[i1] < enP * 0.002) i1--;
+    var W = 640, H = 230, SOL = 14, SAG = 14, UST = 12, ALT = 34;
+    var t0 = r.t[i0], t1 = r.t[i1], pay = Math.max(10, (t1 - t0) * 0.06);
+    t0 -= pay; t1 += pay;
+    function X(t) { return SOL + (t1 - t) / (t1 - t0) * (W - SOL - SAG); }      // eski solda
+    function Y(p) { return H - ALT - p / enP * (H - ALT - UST); }
+    function alan(bas, bit, renk, op) {
+      var d = 'M' + X(bit) + ' ' + Y(0);
+      for (var i = r.t.length - 1; i >= 0; i--) if (r.t[i] >= bas && r.t[i] <= bit) d += ' L' + X(r.t[i]) + ' ' + Y(r.p[i]);
+      return '<path d="' + d + ' L' + X(bas) + ' ' + Y(0) + ' Z" fill="' + renk + '" fill-opacity="' + op + '"/>';
+    }
+    var s = '';
+    r.a95.forEach(function (a) { s += alan(a.bas, a.bit, 'var(--vurgu)', 0.28); });
+    r.a68.forEach(function (a) { s += alan(a.bas, a.bit, 'var(--vurgu)', 0.75); });
+    var cizgi = '';
+    for (var i = i1; i >= i0; i--) cizgi += (cizgi ? ' L' : 'M') + X(r.t[i]) + ' ' + Y(r.p[i]);
+    s += '<path d="' + cizgi + '" fill="none" stroke="currentColor" stroke-width="1.2"/>';
+    s += '<line x1="' + SOL + '" y1="' + (H - ALT) + '" x2="' + (W - SAG) + '" y2="' + (H - ALT) + '" stroke="currentColor" stroke-opacity=".4"/>';
+    var aralik = t1 - t0, adimlar = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000], adim = adimlar[adimlar.length - 1];
+    for (var k = 0; k < adimlar.length; k++) if (aralik / adimlar[k] <= 5) { adim = adimlar[k]; break; }
+    // Çentikler yuvarlak takvim yıllarına gelsin. h: işaretli yıl (eksi = MÖ); yıl sıfır olmadığı için
+    // MÖ n'in astronomik karşılığı 1 - n, cal BP karşılığı 1949 + n'dir.
+    for (var h = Math.ceil((1950 - t1) / adim) * adim; h <= 1950 - t0; h += adim) {
+      if (h === 0) continue;
+      var x = X(h < 0 ? 1949 - h : 1950 - h), etiket = h > 0 ? 'MS ' + yilSayi(h) : 'MÖ ' + yilSayi(-h);
+      if (x < SOL + 34 || x > W - SAG - 34) continue;
+      s += '<line x1="' + x + '" y1="' + (H - ALT) + '" x2="' + x + '" y2="' + (H - ALT + 5) + '" stroke="currentColor" stroke-opacity=".4"/>' +
+        '<text x="' + x + '" y="' + (H - ALT + 19) + '" text-anchor="middle" font-size="15">' + etiket + '</text>';
+    }
+    grafik.innerHTML = s;
+    sonuc.innerHTML = '<tr class="grup"><td colspan="3">%95,4 olasılık (2σ)</td></tr>' + aralikSatir(r.a95) +
+      '<tr class="grup"><td colspan="3">%68,3 olasılık (1σ)</td></tr>' + aralikSatir(r.a68) +
+      '<tr class="grup"><td colspan="3">Medyan</td></tr><tr><td>' + yil(r.medyan) + '</td><td class="soluk">' + bin(r.medyan) + ' cal BP</td><td></td></tr>';
+  }
+  document.getElementById('yas').addEventListener('input', hesapla);
+  document.getElementById('sigma').addEventListener('input', hesapla);
+  hesapla();
+
+  var oran = document.getElementById('oran');
+  function bozunma() {
+    var k = oran.value / 100, y = C14.yasOran(k);
+    document.getElementById('oranYazi').textContent = '%' + oran.value;
+    document.getElementById('bozunma').innerHTML =
+      '<li><span>Radyokarbon yaşı (Libby yarı ömrü, 5568 yıl)</span><span>' + bin(y.libby) + ' BP</span></li>' +
+      '<li><span>Güncel yarı ömürle (5730 yıl)</span><span>' + bin(y.cambridge) + ' yıl</span></li>' +
+      '<li><span>Geçen yarı ömür sayısı</span><span>' + (Math.log(1 / k) / Math.LN2).toLocaleString('tr-TR', { maximumFractionDigits: 2 }) + '</span></li>';
+  }
+  oran.addEventListener('input', bozunma);
+  bozunma();
+})();
+</script>
+</body>
+</html>

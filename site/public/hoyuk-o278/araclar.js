@@ -56,7 +56,203 @@ var ARAC = (function () {
     return donemler.filter(function (d) { return isaretliYil >= d.bas && isaretliYil < d.bit; });
   }
 
+  // ---- Yunan harfli sayılar (Milet/İyon sistemi), 1–9999 ----
+  var YUNAN = [[900, 'ϡ'], [800, 'ω'], [700, 'ψ'], [600, 'χ'], [500, 'φ'], [400, 'υ'], [300, 'τ'], [200, 'σ'], [100, 'ρ'],
+    [90, 'ϟ'], [80, 'π'], [70, 'ο'], [60, 'ξ'], [50, 'ν'], [40, 'μ'], [30, 'λ'], [20, 'κ'], [10, 'ι'],
+    [9, 'θ'], [8, 'η'], [7, 'ζ'], [6, 'ϛ'], [5, 'ε'], [4, 'δ'], [3, 'γ'], [2, 'β'], [1, 'α']];
+  var YDEGER = {};
+  YUNAN.forEach(function (c) { YDEGER[c[1]] = c[0]; });
+  // Aynı değerin yazıtlarda ve basılı metinlerde görülen öbür biçimleri
+  YDEGER['ς'] = 6; YDEGER['ϝ'] = 6; YDEGER['ϙ'] = 90; YDEGER['ͳ'] = 900;
+  function yunanBirler(n) { for (var i = 0; i < YUNAN.length; i++) if (YUNAN[i][0] === n) return YUNAN[i][1]; return ''; }
+
+  function yunanYaz(n) {
+    if (!Number.isInteger(n) || n < 1 || n > 9999) return null;
+    var bin = Math.floor(n / 1000), kalan = n % 1000, s = '';
+    if (bin) s += '\u0375' + yunanBirler(bin);              // sol alt işaret: bin katı
+    for (var i = 0; i < YUNAN.length; i++) if (kalan >= YUNAN[i][0]) { s += YUNAN[i][1]; kalan -= YUNAN[i][0]; }
+    return n % 1000 ? s + '\u02B9' : s;                      // sağ üst işaret: "bu bir sayıdır" (U+0374'ün yerleşik biçimi)
+  }
+
+  // Dönen: { deger, olagan, ayni } ya da { hata: 'bos' | 'harf' | 'bin' | 'yinelenen' }
+  function yunanOku(metin) {
+    var s = String(metin || '').toLowerCase().replace(/[\s\u0374\u02B9'’´΄`]/g, '');
+    if (!s) return { hata: 'bos' };
+    var h = Array.from(s), toplam = 0, gorulen = {};
+    for (var i = 0; i < h.length; i++) {
+      var binMi = h[i] === '\u0375' || h[i] === ',';
+      if (binMi) i++;
+      var d = YDEGER[h[i]];
+      if (!d) return { hata: 'harf' };
+      if (binMi) { if (d > 9) return { hata: 'bin' }; d *= 1000; }
+      var basamak = String(d).length;                        // birler, onlar, yüzler, binler birer kez
+      if (gorulen[basamak]) return { hata: 'yinelenen' };
+      gorulen[basamak] = 1;
+      toplam += d;
+    }
+    var olagan = yunanYaz(toplam);
+    return { deger: toplam, olagan: olagan, ayni: olagan.replace(/[\u0374\u02B9\u0375]/g, '') === s.replace(/[\u0375,]/g, '') };
+  }
+
+  // ---- Kenar çapı: kiriş ve ok yüksekliğinden çemberin çapı ----
+  // kiris: parçanın iki ucu arası düz uzunluk; ok: kirişin ortasından yaya dik uzaklık (aynı birim).
+  function capHesapla(kiris, ok) {
+    if (!(kiris > 0) || !(ok > 0)) return null;
+    var r = (kiris * kiris / 4 + ok * ok) / (2 * ok);
+    var yarimAci = Math.asin(Math.min(1, kiris / (2 * r))) * 180 / Math.PI;
+    var aci = ok <= r ? 2 * yarimAci : 360 - 2 * yarimAci;
+    return { yaricap: r, cap: 2 * r, aci: aci, yuzde: aci / 360 * 100 };
+  }
+
+  // ---- Harris matrisi ----
+  // Her satır: "1 > 2, 3" (1 daha geç, üstte), "4 < 5" (4 daha erken), "6 = 7" (aynı birim), "8" (tek birim).
+  // Zincir yazılabilir: "1 > 2 > 3".
+  function harrisCoz(metin) {
+    var ata = {}, sira = [], ham = [], hatalar = [];
+    function bul(x) { while (ata[x] !== x) { ata[x] = ata[ata[x]]; x = ata[x]; } return x; }
+    function tani(x) { if (!(x in ata)) { ata[x] = x; sira.push(x); } }
+    String(metin || '').split(/\n/).forEach(function (satir, no) {
+      var t = satir.replace(/#.*/, '').trim();
+      if (!t) return;
+      var parca = t.split(/([<>=])/).map(function (p) { return p.trim(); });
+      var gruplar = [], isler = [];
+      for (var i = 0; i < parca.length; i++) {
+        if (i % 2) isler.push(parca[i]);
+        else gruplar.push(parca[i].split(/[,\s]+/).filter(Boolean));
+      }
+      if (gruplar.some(function (g) { return !g.length; })) { hatalar.push({ satir: no + 1, tur: 'eksik' }); return; }
+      gruplar.forEach(function (g) { g.forEach(tani); });
+      isler.forEach(function (is, k) {
+        gruplar[k].forEach(function (a) {
+          gruplar[k + 1].forEach(function (b) {
+            if (is === '=') ata[bul(a)] = bul(b);
+            else ham.push(is === '>' ? [a, b, no + 1] : [b, a, no + 1]);
+          });
+        });
+      });
+    });
+
+    // Eş birimleri tek düğümde topla
+    var uye = {};
+    sira.forEach(function (x) { var k = bul(x); (uye[k] = uye[k] || []).push(x); });
+    var dugumler = Object.keys(uye).map(function (k) { return { id: k, etiket: uye[k].join(' = ') }; });
+    var alt = {}, kenarVar = {};
+    dugumler.forEach(function (d) { alt[d.id] = []; });
+    for (var e = 0; e < ham.length; e++) {
+      var u = bul(ham[e][0]), v = bul(ham[e][1]);
+      if (u === v) { hatalar.push({ satir: ham[e][2], tur: 'celiski', a: ham[e][0], b: ham[e][1] }); continue; }
+      if (!kenarVar[u + '\u0001' + v]) { kenarVar[u + '\u0001' + v] = 1; alt[u].push(v); }
+    }
+
+    // Döngü denetimi ve katman: kat = üstteki en uzun zincirin uzunluğu
+    var giris = {}, kat = {}, kuyruk = [], islenen = 0;
+    dugumler.forEach(function (d) { giris[d.id] = 0; kat[d.id] = 0; });
+    dugumler.forEach(function (d) { alt[d.id].forEach(function (v) { giris[v]++; }); });
+    dugumler.forEach(function (d) { if (!giris[d.id]) kuyruk.push(d.id); });
+    while (kuyruk.length) {
+      var x = kuyruk.shift(); islenen++;
+      alt[x].forEach(function (v) {
+        if (kat[x] + 1 > kat[v]) kat[v] = kat[x] + 1;
+        if (--giris[v] === 0) kuyruk.push(v);
+      });
+    }
+    if (islenen < dugumler.length) {
+      var dongu = dugumler.filter(function (d) { return giris[d.id] > 0; }).map(function (d) { return d.etiket; });
+      return { dugumler: [], kenarlar: [], hatalar: hatalar.concat([{ tur: 'dongu', birimler: dongu }]) };
+    }
+
+    // Geçişli indirgeme: başka bir yoldan zaten ulaşılan doğrudan bağı çıkar
+    function ulasir(bas, hedef, yasak) {
+      var yigin = alt[bas].filter(function (v) { return v !== yasak; }), gor = {};
+      while (yigin.length) {
+        var n = yigin.pop();
+        if (n === hedef) return true;
+        if (gor[n]) continue;
+        gor[n] = 1;
+        alt[n].forEach(function (v) { yigin.push(v); });
+      }
+      return false;
+    }
+    var kenarlar = [];
+    dugumler.forEach(function (d) {
+      alt[d.id].forEach(function (v) { if (!ulasir(d.id, v, v)) kenarlar.push([d.id, v]); });
+    });
+    dugumler.forEach(function (d) { d.kat = kat[d.id]; });
+    return { dugumler: dugumler, kenarlar: kenarlar, hatalar: hatalar };
+  }
+
+  // Çizim yerleşimi: uzun bağlara ara düğüm ekler, katman içi sırayı komşu ortalamasıyla düzeltir.
+  // Dönen: { katlar: [[{id, etiket, ara}]], yollar: [[id, id, ...]] }
+  function harrisYerlesim(coz) {
+    var kat = {}, etiket = {}, ust = {}, altk = {}, yollar = [], n = 0;
+    coz.dugumler.forEach(function (d) { kat[d.id] = d.kat; etiket[d.id] = d.etiket; });
+    function bagla(a, b) { (altk[a] = altk[a] || []).push(b); (ust[b] = ust[b] || []).push(a); }
+    coz.kenarlar.forEach(function (k) {
+      var yol = [k[0]], onceki = k[0];
+      for (var j = kat[k[0]] + 1; j < kat[k[1]]; j++) {
+        var ad = '\u0002ara' + (n++);
+        kat[ad] = j; bagla(onceki, ad); yol.push(ad); onceki = ad;
+      }
+      bagla(onceki, k[1]); yol.push(k[1]); yollar.push(yol);
+    });
+    var katlar = [];
+    Object.keys(kat).forEach(function (id) { (katlar[kat[id]] = katlar[kat[id]] || []).push(id); });
+    for (var i = 0; i < katlar.length; i++) katlar[i] = katlar[i] || [];
+    var yer = {};
+    function yerYaz() { katlar.forEach(function (k) { k.forEach(function (id, i) { yer[id] = (i + 0.5) / k.length; }); }); }
+    function ort(l) { return l && l.length ? l.reduce(function (t, x) { return t + yer[x]; }, 0) / l.length : null; }
+    yerYaz();
+    for (var tur = 0; tur < 6; tur++) {
+      var asagi = tur % 2 === 0;
+      for (var s = asagi ? 1 : katlar.length - 2; s >= 0 && s < katlar.length; s += asagi ? 1 : -1) {
+        var komsu = asagi ? ust : altk;
+        var deger = {};
+        katlar[s].forEach(function (id) { var o = ort(komsu[id]); deger[id] = o === null ? yer[id] : o; });
+        katlar[s].sort(function (a, b) { return deger[a] - deger[b]; });
+        katlar[s].forEach(function (id, i) { yer[id] = (i + 0.5) / katlar[s].length; });
+      }
+    }
+    return {
+      katlar: katlar.map(function (k) { return k.map(function (id) { return { id: id, etiket: etiket[id] || '', ara: !(id in etiket) }; }); }),
+      yollar: yollar
+    };
+  }
+
+  // ---- Rota: kuş uçuşu uzaklık ve kısa bir ziyaret sırası ----
+  function uzaklikKm(a, b) {
+    var r = Math.PI / 180, R = 6371;
+    var x = Math.pow(Math.sin((b.lat - a.lat) * r / 2), 2) +
+      Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.pow(Math.sin((b.lon - a.lon) * r / 2), 2);
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  function yolBoyu(noktalar, sira) {
+    var t = 0;
+    for (var i = 1; i < sira.length; i++) t += uzaklikKm(noktalar[sira[i - 1]], noktalar[sira[i]]);
+    return t;
+  }
+  // İlk nokta başlangıç olarak sabit kalır; en yakın komşu + 2-opt. Dönen: nokta dizinlerinin sırası.
+  function rotaSirala(noktalar) {
+    var n = noktalar.length, sira = [0], kalan = [];
+    for (var i = 1; i < n; i++) kalan.push(i);
+    while (kalan.length) {
+      var son = noktalar[sira[sira.length - 1]], en = 0;
+      for (var j = 1; j < kalan.length; j++) if (uzaklikKm(son, noktalar[kalan[j]]) < uzaklikKm(son, noktalar[kalan[en]])) en = j;
+      sira.push(kalan.splice(en, 1)[0]);
+    }
+    var iyilesti = true;
+    while (iyilesti) {
+      iyilesti = false;
+      for (var a = 1; a < n - 1; a++) for (var b = a + 1; b < n; b++) {
+        var yeni = sira.slice(0, a).concat(sira.slice(a, b + 1).reverse(), sira.slice(b + 1));
+        if (yolBoyu(noktalar, yeni) < yolBoyu(noktalar, sira) - 1e-9) { sira = yeni; iyilesti = true; }
+      }
+    }
+    return sira;
+  }
+
   return { romaYaz: romaYaz, romaOku: romaOku, bpHesapla: bpHesapla, bpdenYil: bpdenYil,
-    kacYilOnce: kacYilOnce, yuzyil: yuzyil, binyil: binyil, isaretli: isaretli, donemleri: donemleri };
+    kacYilOnce: kacYilOnce, yuzyil: yuzyil, binyil: binyil, isaretli: isaretli, donemleri: donemleri,
+    yunanYaz: yunanYaz, yunanOku: yunanOku, capHesapla: capHesapla, harrisCoz: harrisCoz, harrisYerlesim: harrisYerlesim,
+    uzaklikKm: uzaklikKm, yolBoyu: yolBoyu, rotaSirala: rotaSirala };
 })();
 if (typeof module !== 'undefined') module.exports = ARAC;

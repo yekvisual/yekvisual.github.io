@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Harris matrisi çizici — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="arac orta">
+  <div class="yazdirma">
+    <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+    <h1>Harris matrisi çizici</h1>
+    <p class="soluk">Tabaka ve birimlerin birbirine göre sırasını yaz; şema kendiliğinden çizilir. En geç birim üstte, en erken altta.</p>
+  </div>
+  <div class="iki">
+    <div class="kart yazdirma">
+      <label for="girdi">Stratigrafik ilişkiler</label>
+      <textarea id="girdi" class="kod" rows="13" spellcheck="false">Yüzey > 101, 102
+101 > 103
+102 > 103, 104
+103 = 105
+105 > 106
+104 > 106
+Yüzey > 106
+106 > AnaToprak</textarea>
+      <div class="uyari" id="uyari" aria-live="polite"></div>
+      <p class="kucuk soluk" style="margin:.6rem 0 0"><b>A &gt; B</b>: A, B'den geç (üstünde, onu kesiyor ya da ona yaslanıyor)<br><b>A &lt; B</b>: A, B'den erken<br><b>A = B</b>: aynı birim (örneğin bir çukurun böldüğü tabaka)<br>Virgülle birden fazla birim, <b>1 &gt; 2 &gt; 3</b> ile zincir yazılabilir. <b>#</b> sonrası not sayılır.</p>
+      <div class="dugmeler">
+        <button type="button" class="dugme kucuk" id="indir">SVG indir</button>
+        <button type="button" class="dugme kucuk ikincil" id="yazdir">Yazdır</button>
+      </div>
+    </div>
+    <div class="kart" style="overflow-x:auto">
+      <div id="sema"></div>
+      <p class="kucuk soluk yazdirma" id="ozet" style="margin:.6rem 0 0"></p>
+    </div>
+  </div>
+  <div class="not yazdirma"><p style="margin:0">Yalnız doğrudan ilişkiler çizilir: Yüzey hem 103'ün hem 106'nın üstündeyse ve 103 de 106'nın üstündeyse, Yüzey–106 bağı gereksizdir ve şemada gösterilmez. Birbirine dönen ilişkiler (A &gt; B &gt; A) çizilemez; araç hangi birimlerin döngüde olduğunu söyler.</p></div>
+</main>
+<script src="araclar.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var girdi = document.getElementById('girdi'), sema = document.getElementById('sema'), uyari = document.getElementById('uyari');
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function ciz() {
+    var coz = ARAC.harrisCoz(girdi.value);
+    uyari.innerHTML = coz.hatalar.map(function (h) {
+      if (h.tur === 'dongu') return 'Döngü var, şema çizilemiyor. İlgili birimler: ' + kacis(h.birimler.join(', '));
+      if (h.tur === 'celiski') return h.satir + '. satır: ' + kacis(h.a) + ' ile ' + kacis(h.b) + ' hem aynı birim hem de alt-üst yazılmış.';
+      return h.satir + '. satır eksik: işaretin iki yanında da birim olmalı.';
+    }).join('<br>');
+    if (!coz.dugumler.length) { sema.innerHTML = ''; document.getElementById('ozet').textContent = ''; return; }
+    var y = ARAC.harrisYerlesim(coz), KH = 30, KATY = 74, BOSLUK = 22;
+    var gen = function (d) { return d.ara ? 8 : Math.max(48, d.etiket.length * 8.2 + 20); };
+    var W = 0;
+    y.katlar.forEach(function (k) { W = Math.max(W, k.reduce(function (t, d) { return t + gen(d) + BOSLUK; }, BOSLUK)); });
+    var yer = {};
+    y.katlar.forEach(function (k, ki) {
+      var top = k.reduce(function (t, d) { return t + gen(d); }, 0), bos = (W - top) / (k.length + 1), x = bos;
+      k.forEach(function (d) { yer[d.id] = { x: x + gen(d) / 2, y: 16 + ki * KATY, w: gen(d), ara: d.ara }; x += gen(d) + bos; });
+    });
+    var H = 16 + (y.katlar.length - 1) * KATY + KH + 16;
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" style="display:block;margin:0 auto;font-family:sans-serif">';
+    y.yollar.forEach(function (yol) {
+      var p = yer[yol[0]], d = 'M' + p.x + ' ' + (p.y + KH);
+      for (var i = 1; i < yol.length; i++) {
+        var q = yer[yol[i]], orta = q.y - (KATY - KH) / 2;
+        d += ' V' + orta + ' H' + q.x + ' V' + (q.ara ? q.y + KH : q.y);
+      }
+      s += '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.4"/>';
+    });
+    y.katlar.forEach(function (k) {
+      k.forEach(function (d) {
+        if (d.ara) return;
+        var p = yer[d.id];
+        s += '<rect x="' + (p.x - p.w / 2) + '" y="' + p.y + '" width="' + p.w + '" height="' + KH + '" rx="3" fill="var(--kagit, #fff)" stroke="currentColor" stroke-width="1.4"/>' +
+          '<text x="' + p.x + '" y="' + (p.y + KH / 2 + 5) + '" text-anchor="middle" font-size="14" fill="currentColor">' + kacis(d.etiket) + '</text>';
+      });
+    });
+    sema.innerHTML = s + '</svg>';
+    document.getElementById('ozet').textContent = coz.dugumler.length + ' birim, ' + coz.kenarlar.length + ' doğrudan ilişki, ' + y.katlar.length + ' kat.';
+  }
+  girdi.addEventListener('input', ciz);
+  document.getElementById('yazdir').addEventListener('click', function () { window.print(); });
+  document.getElementById('indir').addEventListener('click', function () {
+    var svg = sema.querySelector('svg');
+    if (!svg) return;
+    var kopya = svg.outerHTML.replace(/currentColor/g, '#000').replace(/var\(--kagit, #fff\)/g, '#fff');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([kopya], { type: 'image/svg+xml' }));
+    a.download = 'harris-matrisi.svg';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  ciz();
+})();
+</script>
+</body>
+</html>

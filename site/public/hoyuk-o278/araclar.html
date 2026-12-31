@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Araçlar — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="ortak.css">
 </head>
 <body data-bolum="araclar">
 <main>
   <h1>Araçlar</h1>
-  <p class="soluk">Hazır olanlar açılır; "sırada" yazanlar yapım aşamasında.</p>
+  <p class="soluk">On beş araç, dört başlık altında. Hepsi tarayıcıda çalışır; yazdıkların hiçbir yere gönderilmez.</p>
   <div id="gruplar"></div>
 </main>
 <script src="ortak.js"></script>
@@ -20,30 +21,30 @@
     ['Keşif', [
       ['Ören yeri haritası', 'Kazı alanları ve anıtlar; dönem, UNESCO ve ada göre süzme.', 'harita.html'],
       ['Zaman çizelgesi', 'Anadolu dönemleri ile Mezopotamya, Mısır ve Ege yan yana.', 'zaman.html'],
-      ['Gezi rotası', 'Seçtiğin ören yerlerini sıraya dizer, aradaki mesafeyi verir.', '']
+      ['Gezi rotası', 'Seçtiğin ören yerlerini en kısa yolla sıraya dizer, aradaki mesafeyi verir.', 'rota.html'],
+      ['Sözlük', 'Kazı, tarihleme, mimari ve buluntu terimleri.', 'sozluk.html']
     ]],
     ['Yazı ve sayı', [
+      ['Adını antik yazıyla yaz', 'Göktürk, Mısır hiyeroglifi, Ugarit çivi yazısı, Fenike ve Likya harfleriyle.', 'yazi.html'],
       ['Roma rakamı çevirici', 'Sayıdan Roma rakamına ve tersine; yazıtlardaki IIII gibi biçimleri de okur.', 'roma.html'],
-      ['Takvim çevirici', 'MÖ/MS ile BP arasında geçiş; yüzyıl, binyıl ve Anadolu\'daki dönem.', 'takvim.html'],
-      ['Adını antik yazıyla yaz', 'Çivi yazısı, Mısır hiyeroglifi, Göktürk ve Fenike harfleriyle.', ''],
-      ['Yunan harfli sayılar', 'Yazıtlardaki harf-sayıları okur.', '']
+      ['Yunan harfli sayılar', 'Yazıt ve sikkelerdeki harf-sayıları okur ve yazar.', 'yunan.html'],
+      ['Takvim çevirici', 'MÖ/MS ile BP arasında geçiş; yüzyıl, binyıl ve Anadolu\'daki dönem.', 'takvim.html']
     ]],
     ['Saha ve meslek', [
-      ['Harris matrisi çizici', 'Tabaka ilişkilerini gir, stratigrafi şemasını çıkar.', ''],
-      ['Kenar çapı ölçer', 'Çömlek kenar parçasından kabın ağız çapını bulur.', ''],
-      ['Radyokarbon kalibrasyonu', 'Yarı ömür hesabı ve kalibrasyon eğrisiyle takvim yılı aralığı.', ''],
-      ['Ölçek ve antik ölçü çevirici', 'Çizim ölçekleri; arşın, Roma ayağı, stadion.', ''],
-      ['Buluntu fişi', 'Formu doldur, yazdırılabilir fiş al.', '']
+      ['Harris matrisi çizici', 'Tabaka ilişkilerini yaz, stratigrafi şemasını çıkar.', 'harris.html'],
+      ['Kenar çapı ölçer', 'Çömlek kenar parçasından kabın ağız çapı; yazdırılabilir çap şablonu.', 'cap.html'],
+      ['Radyokarbon kalibrasyonu', 'IntCal20 eğrisiyle takvim yılı aralığı; bozunma hesabı.', 'c14.html'],
+      ['Ölçek ve antik ölçü çevirici', 'Çizim ölçekleri; arşın, Roma ayağı, stadion, okka.', 'olcu.html'],
+      ['Buluntu fişi', 'Formu doldur, yazdırılabilir fiş al.', 'fis.html']
     ]],
     ['Oyun ve test', [
-      ['Hangi dönem?', 'Buluntunun ya da yapının dönemini tahmin et.', ''],
-      ['Haritada bul', 'Adı verilen ören yerini haritada işaretle.', '']
+      ['Hangi dönem?', 'On soruda yerleri dönemleriyle eşleştir.', 'oyun-donem.html'],
+      ['Haritada bul', 'Adı verilen ören yerini haritada işaretle; ne kadar yaklaştın?', 'oyun-harita.html']
     ]]
   ];
   document.getElementById('gruplar').innerHTML = gruplar.map(function (g) {
     return '<section class="bolum"><h2>' + g[0] + '</h2><div class="izgara">' + g[1].map(function (a) {
-      var ic = '<h3>' + a[0] + '</h3><p class="soluk kucuk">' + a[1] + '</p>' +
-        '<span class="etiket' + (a[2] ? ' hazir">hazır' : '">sırada') + '</span>';
+      var ic = '<h3>' + a[0] + '</h3><p class="soluk kucuk" style="margin:0">' + a[1] + '</p>';
       return a[2] ? '<a class="kart" href="' + a[2] + '">' + ic + '</a>' : '<div class="kart">' + ic + '</div>';
     }).join('') + '</div></section>';
   }).join('');

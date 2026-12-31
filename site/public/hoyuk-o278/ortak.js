@@ -4,12 +4,13 @@
     ['index.html', 'Ana sayfa'],
     ['harita.html', 'Harita'],
     ['zaman.html', 'Zaman çizelgesi'],
-    ['araclar.html', 'Araçlar']
+    ['araclar.html', 'Araçlar'],
+    ['sozluk.html', 'Sözlük']
   ];
   var simdi = location.pathname.split('/').pop() || 'index.html';
-  var aracSayfasi = document.body.getAttribute('data-bolum') === 'araclar';
+  var bolum = { araclar: 'araclar.html', zaman: 'zaman.html' }[document.body.getAttribute('data-bolum')];
   var bag = sayfalar.map(function (s) {
-    var etkin = s[0] === simdi || (aracSayfasi && s[0] === 'araclar.html');
+    var etkin = s[0] === simdi || s[0] === bolum;
     return '<a href="' + s[0] + '"' + (etkin ? ' aria-current="page"' : '') + '>' + s[1] + '</a>';
   }).join('');
   var ust = document.createElement('header');
@@ -24,6 +25,6 @@
   var alt = document.createElement('footer');
   alt.className = 'alt';
   alt.innerHTML = 'Taslak sürüm. Dönem sınırları yaklaşıktır ve kaynaklara göre değişir. ' +
-    'Harita verisi © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları.';
+    'Harita verisi © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları. <a href="gorseller.html">Görsel künyeleri</a>';
   document.body.appendChild(alt);
 })();

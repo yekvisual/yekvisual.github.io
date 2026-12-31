@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Görsel künyeleri — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body>
+<main class="arac orta">
+  <h1>Görsel künyeleri</h1>
+  <p class="soluk">Sitedeki fotoğraflar Wikimedia Commons'tan alınmıştır ve aşağıdaki lisanslarla kullanılır. Görseller kırpılmış ve küçültülmüştür. Antik yazı yazıtipleri Noto (SIL Open Font License 1.1), harita karoları © OpenStreetMap katkıcıları, kalibrasyon eğrisi IntCal20'dir (Reimer ve diğerleri 2020).</p>
+  <div class="kart" style="overflow-x:auto"><table class="cizelge" id="tablo"></table></div>
+</main>
+<script src="veri.js"></script>
+<script src="gorsel-veri.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var h = '<tr><th>Yer</th><th>Yazar</th><th>Lisans</th><th>Kaynak</th></tr>';
+  ARK.yerler.forEach(function (y) {
+    var g = GORSEL[y.id];
+    if (!g) return;
+    h += '<tr><td>' + kacis(y.ad) + '</td><td>' + kacis(g.y) + '</td><td>' +
+      (g.lu ? '<a href="' + kacis(g.lu) + '" rel="noopener">' + kacis(g.l) + '</a>' : kacis(g.l)) +
+      '</td><td><a href="' + kacis(g.k) + '" rel="noopener">Commons</a></td></tr>';
+  });
+  document.getElementById('tablo').innerHTML = h;
+})();
+</script>
+</body>
+</html>

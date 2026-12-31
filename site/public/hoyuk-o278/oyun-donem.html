@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Hangi dönem? — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="arac">
+  <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+  <h1>Hangi dönem?</h1>
+  <div class="kart" id="oyun"></div>
+</main>
+<script src="veri.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var TUR = 10, oyun = document.getElementById('oyun'), sorular, no, puan;
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function kar(l) { for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
+
+  // İki soru türü: yerin dönemi ve dönemin yeri. Her soruda tek doğru seçenek vardır.
+  function soruUret(yer, tip) {
+    if (tip === 0) {
+      var dogru = yer.donem[Math.floor(Math.random() * yer.donem.length)];
+      var yanlis = kar(ARK.donemler.filter(function (d) { return yer.donem.indexOf(d.id) < 0; })).slice(0, 3);
+      return { soru: '<b>' + kacis(yer.ad) + '</b> (' + kacis(yer.il) + ') aşağıdaki dönemlerden hangisine tarihlenir?',
+        secenek: kar(yanlis.map(function (d) { return { yazi: d.ad, alt: ARK.aralikYaz(d) }; }).concat([{ yazi: ARK.donemBul(dogru).ad, alt: ARK.aralikYaz(ARK.donemBul(dogru)), dogru: true }])),
+        aciklama: yer.ozet, yer: yer };
+    }
+    var d = ARK.donemBul(yer.donem[0]);
+    var diger = kar(ARK.yerler.filter(function (y) { return y.donem.indexOf(d.id) < 0; })).slice(0, 3);
+    return { soru: 'Hangisi <b>' + kacis(d.ad) + '</b> (' + ARK.aralikYaz(d) + ') yerlerinden biridir?',
+      secenek: kar(diger.map(function (y) { return { yazi: y.ad, alt: y.il }; }).concat([{ yazi: yer.ad, alt: yer.il, dogru: true }])),
+      aciklama: yer.ozet, yer: yer };
+  }
+  function basla() {
+    sorular = kar(ARK.yerler.slice()).slice(0, TUR).map(function (y, i) { return soruUret(y, i % 2); });
+    no = 0; puan = 0; soruCiz();
+  }
+  function soruCiz() {
+    var s = sorular[no];
+    oyun.innerHTML = '<div class="oyun-ust"><span>Soru ' + (no + 1) + ' / ' + TUR + '</span><span>Puan: ' + puan + '</span></div>' +
+      '<p style="font-size:1.1rem;margin:0">' + s.soru + '</p><div class="secenekler">' +
+      s.secenek.map(function (c, i) { return '<button type="button" class="secenek" data-i="' + i + '"><b>' + kacis(c.yazi) + '</b><br><span class="soluk kucuk">' + kacis(c.alt) + '</span></button>'; }).join('') +
+      '</div><div id="geri" aria-live="polite"></div>';
+  }
+  oyun.addEventListener('click', function (e) {
+    var b = e.target.closest('.secenek');
+    if (b && !b.disabled) {
+      var s = sorular[no], sec = s.secenek[+b.getAttribute('data-i')];
+      if (sec.dogru) puan++;
+      oyun.querySelectorAll('.secenek').forEach(function (x, i) {
+        x.disabled = true;
+        if (s.secenek[i].dogru) x.classList.add('dogru'); else if (x === b) x.classList.add('yanlis');
+      });
+      oyun.querySelector('.oyun-ust span:last-child').textContent = 'Puan: ' + puan;
+      document.getElementById('geri').innerHTML = '<p><b>' + (sec.dogru ? 'Doğru.' : 'Yanlış.') + '</b> ' + kacis(s.yer.ad) + ': ' + kacis(s.aciklama) +
+        ' <a href="harita.html?yer=' + s.yer.id + '">Haritada gör</a></p><button type="button" class="dugme" id="sonraki">' + (no + 1 < TUR ? 'Sonraki soru' : 'Sonucu gör') + '</button>';
+      document.getElementById('sonraki').focus();
+      return;
+    }
+    if (e.target.id === 'sonraki') {
+      no++;
+      if (no < TUR) return soruCiz();
+      var yorum = puan >= 9 ? 'Kazı başkanı düzeyi.' : puan >= 6 ? 'İyi; birkaç dönemi daha pekiştirmek yeter.' : 'Zaman çizelgesine bir göz atmak iyi gelir.';
+      oyun.innerHTML = '<h2>' + puan + ' / ' + TUR + '</h2><p>' + yorum + '</p><div class="dugmeler"><button type="button" class="dugme" id="yeniden">Yeniden oyna</button>' +
+        '<a class="dugme ikincil" href="zaman.html">Zaman çizelgesi</a></div>';
+    }
+    if (e.target.id === 'yeniden') basla();
+  });
+  basla();
+})();
+</script>
+</body>
+</html>

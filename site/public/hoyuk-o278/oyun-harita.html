@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Haritada bul — Höyük</title>
+<link rel="stylesheet" href="kutuphane/leaflet.css">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="arac orta">
+  <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+  <h1>Haritada bul</h1>
+  <div class="kart">
+    <div class="oyun-ust"><span id="tur"></span><span id="puan"></span></div>
+    <p id="soru" style="font-size:1.15rem;margin:0 0 .6rem" aria-live="polite"></p>
+    <div id="harita" class="oyun-harita" role="application" aria-label="Tahmin haritası"></div>
+    <div id="geri" aria-live="polite" style="margin-top:.7rem"></div>
+  </div>
+</main>
+<script src="kutuphane/leaflet.js"></script>
+<script src="veri.js"></script>
+<script src="araclar.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  var TUR = 8, yerler, no, puan, bekliyor;
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function kar(l) { for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
+  var harita = L.map('harita', { minZoom: 5, maxZoom: 8, maxBounds: [[33, 22], [44, 48]] }).setView([38.9, 35.2], 6);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları'
+  }).addTo(harita);
+  var katman = L.layerGroup().addTo(harita);
+
+  function basla() {
+    yerler = kar(ARK.yerler.filter(function (y) { return !y.komsu; })).slice(0, TUR);
+    no = 0; puan = 0; soruCiz();
+  }
+  function soruCiz() {
+    katman.clearLayers(); bekliyor = true;
+    harita.setView([38.9, 35.2], 6);
+    var y = yerler[no], d = ARK.donemBul(y.donem[0]);
+    document.getElementById('tur').textContent = 'Tur ' + (no + 1) + ' / ' + TUR;
+    document.getElementById('puan').textContent = 'Puan: ' + puan;
+    document.getElementById('soru').innerHTML = '<b>' + kacis(y.ad) + '</b> nerede? <span class="soluk kucuk">' + kacis(d.ad) + ' · haritaya dokun</span>';
+    document.getElementById('geri').innerHTML = '';
+  }
+  harita.on('click', function (e) {
+    if (!bekliyor) return;
+    bekliyor = false;
+    var y = yerler[no], km = ARAC.uzaklikKm({ lat: e.latlng.lat, lon: e.latlng.lng }, y);
+    var kazanc = Math.max(0, Math.round(100 - km / 3));     // 300 km ve ötesi 0 puan
+    puan += kazanc;
+    L.circleMarker(e.latlng, { radius: 7, color: '#fff', weight: 2, fillColor: '#2a211a', fillOpacity: 1 }).addTo(katman);
+    L.circleMarker([y.lat, y.lon], { radius: 9, color: '#fff', weight: 2, fillColor: '#a4452c', fillOpacity: 1 }).bindTooltip(y.ad, { permanent: true, direction: 'top' }).addTo(katman);
+    L.polyline([e.latlng, [y.lat, y.lon]], { color: '#a4452c', dashArray: '5 6' }).addTo(katman);
+    harita.fitBounds(L.latLngBounds([e.latlng, [y.lat, y.lon]]).pad(0.4), { maxZoom: 8 });
+    document.getElementById('puan').textContent = 'Puan: ' + puan;
+    document.getElementById('geri').innerHTML = '<p><b>' + Math.round(km).toLocaleString('tr-TR') + ' km uzakta</b> · +' + kazanc + ' puan. ' +
+      kacis(y.ad) + ' (' + kacis(y.il) + '): ' + kacis(y.ozet) + '</p><button type="button" class="dugme" id="sonraki">' + (no + 1 < TUR ? 'Sonraki yer' : 'Sonucu gör') + '</button>';
+  });
+  document.getElementById('geri').addEventListener('click', function (e) {
+    if (e.target.id === 'sonraki') {
+      no++;
+      if (no < TUR) return soruCiz();
+      katman.clearLayers();
+      document.getElementById('soru').innerHTML = '<b>' + puan + ' / ' + (TUR * 100) + ' puan</b>';
+      document.getElementById('tur').textContent = 'Bitti';
+      document.getElementById('geri').innerHTML = '<p>' + (puan >= TUR * 80 ? 'Anadolu\'yu avucunun içi gibi biliyorsun.' : puan >= TUR * 50 ? 'Fena değil; haritada biraz daha gezmek işe yarar.' : 'Haritayı açıp yerleri tek tek dolaşmak iyi bir başlangıç olur.') +
+        '</p><div class="dugmeler"><button type="button" class="dugme" id="yeniden">Yeniden oyna</button><a class="dugme ikincil" href="harita.html">Haritayı aç</a></div>';
+    }
+    if (e.target.id === 'yeniden') basla();
+  });
+  basla();
+})();
+</script>
+</body>
+</html>

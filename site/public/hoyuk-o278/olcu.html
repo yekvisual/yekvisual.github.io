@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Ölçek ve antik ölçü çevirici — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body data-bolum="araclar">
+<main class="arac">
+  <p class="kucuk"><a href="araclar.html">← Araçlar</a></p>
+  <h1>Ölçek ve antik ölçü çevirici</h1>
+
+  <div class="kart">
+    <h2>Çizim ölçeği</h2>
+    <p class="soluk kucuk">Gerçek uzunluğu ya da kâğıttaki uzunluğu yaz; diğeri hesaplanır.</p>
+    <div class="satir uc">
+      <div><label for="gercek">Gerçek uzunluk (m)</label><input type="text" id="gercek" inputmode="decimal" value="3,40"></div>
+      <div><label for="olcek">Ölçek</label>
+        <select id="olcek">
+          <option value="1">1:1 (küçük buluntu)</option><option value="2">1:2</option><option value="5">1:5</option>
+          <option value="10">1:10 (kesit ayrıntısı)</option><option value="20" selected>1:20 (plan, kesit)</option>
+          <option value="50">1:50 (açma planı)</option><option value="100">1:100</option><option value="200">1:200</option>
+          <option value="500">1:500 (alan planı)</option><option value="1000">1:1000</option>
+        </select></div>
+      <div><label for="kagit">Kâğıtta (cm)</label><input type="text" id="kagit" inputmode="decimal"></div>
+    </div>
+    <div class="uyari" id="uyari1"></div>
+  </div>
+
+  <div class="kart">
+    <h2>Antik ölçüler</h2>
+    <div class="satir">
+      <div><label for="deger">Değer</label><input type="text" id="deger" inputmode="decimal" value="100"></div>
+      <div><label for="birim">Birim</label><select id="birim"></select></div>
+    </div>
+    <div class="sonuc" id="sonuc" aria-live="polite"></div>
+    <div class="uyari" id="uyari2"></div>
+    <table class="cizelge" id="tablo" style="margin-top:.8rem"></table>
+  </div>
+
+  <div class="not"><p style="margin:0">Antik ölçülerin tek bir kesin değeri yoktur; kentten kente ve yüzyıldan yüzyıla değişir. Buradaki karşılıklar yaygın kabul gören yaklaşık değerlerdir; yapı ölçülerinden birim çıkarırken yayındaki değeri esas al.</p></div>
+</main>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  function oku(s) { var n = Number(String(s).replace(/\s/g, '').replace(',', '.')); return s.trim() !== '' && isFinite(n) && n >= 0 ? n : null; }
+  function yaz(n, hane) { return n.toLocaleString('tr-TR', { maximumFractionDigits: hane, minimumFractionDigits: 0 }); }
+
+  // Çizim ölçeği
+  var gercek = document.getElementById('gercek'), kagit = document.getElementById('kagit'), olcek = document.getElementById('olcek');
+  var u1 = document.getElementById('uyari1'), sonDegisen = 'gercek';
+  function olcekHesap() {
+    u1.textContent = '';
+    var N = Number(olcek.value);
+    if (sonDegisen === 'gercek') {
+      var g = oku(gercek.value);
+      if (g === null) { kagit.value = ''; if (gercek.value.trim()) u1.textContent = 'Sayı yaz (örnek: 3,40).'; return; }
+      kagit.value = yaz(g * 100 / N, 2);
+    } else {
+      var k = oku(kagit.value);
+      if (k === null) { gercek.value = ''; if (kagit.value.trim()) u1.textContent = 'Sayı yaz (örnek: 17).'; return; }
+      gercek.value = yaz(k * N / 100, 3);
+    }
+  }
+  gercek.addEventListener('input', function () { sonDegisen = 'gercek'; olcekHesap(); });
+  kagit.addEventListener('input', function () { sonDegisen = 'kagit'; olcekHesap(); });
+  olcek.addEventListener('change', olcekHesap);
+  olcekHesap();
+
+  // Antik ölçüler: uzunluklar metre, ağırlıklar gram
+  var GRUPLAR = [
+    ['Mısır (uzunluk)', 'm', [['Parmak', 0.0187], ['Avuç (4 parmak)', 0.0748], ['Kraliyet arşını (7 avuç)', 0.5236]]],
+    ['Yunan (uzunluk)', 'm', [['Olympia ayağı', 0.3205], ['Olympia stadionu (600 ayak)', 192.3]]],
+    ['Roma (uzunluk)', 'm', [['Digitus (parmak)', 0.0185], ['Uncia', 0.0247], ['Palmus (avuç)', 0.074], ['Pes (ayak)', 0.296],
+      ['Cubitus (arşın)', 0.444], ['Passus (çift adım, 5 ayak)', 1.48], ['Stadium (625 ayak)', 185], ['Mille passus (Roma mili)', 1480]]],
+    ['Osmanlı (uzunluk)', 'm', [['Parmak (arşının 1/24\'ü)', 0.0316], ['Endaze', 0.65], ['Çarşı arşını', 0.68], ['Mimar arşını', 0.758],
+      ['Kulaç (2,5 arşın)', 1.895], ['Fersah (7500 arşın)', 5685]]],
+    ['Attika (ağırlık)', 'g', [['Obolos', 0.72], ['Drahmi (6 obolos)', 4.31], ['Mina (100 drahmi)', 431], ['Talent (60 mina)', 25860]]],
+    ['Roma (ağırlık)', 'g', [['Uncia', 27.29], ['Libra (12 uncia)', 327.45]]],
+    ['Osmanlı (ağırlık)', 'g', [['Dirhem', 3.207], ['Okka (400 dirhem)', 1282.9], ['Batman (6 okka)', 7697], ['Kantar (44 okka)', 56450]]]
+  ];
+  var birim = document.getElementById('birim'), duz = [];
+  birim.innerHTML = GRUPLAR.map(function (g) {
+    return '<optgroup label="' + g[0] + '">' + g[2].map(function (b) {
+      duz.push({ ad: b[0], kat: b[1], tur: g[1], grup: g[0] });
+      return '<option value="' + (duz.length - 1) + '"' + (b[0] === 'Pes (ayak)' ? ' selected' : '') + '>' + b[0] + '</option>';
+    }).join('') + '</optgroup>';
+  }).join('');
+  function metrik(deger, tur) {
+    if (tur === 'm') {
+      if (deger >= 1000) return yaz(deger / 1000, 3) + ' km';
+      if (deger >= 1) return yaz(deger, 3) + ' m';
+      return yaz(deger * 100, 2) + ' cm';
+    }
+    if (deger >= 1000) return yaz(deger / 1000, 3) + ' kg';
+    return yaz(deger, 2) + ' g';
+  }
+  function olcuHesap() {
+    var d = oku(document.getElementById('deger').value), b = duz[Number(birim.value)];
+    var u2 = document.getElementById('uyari2'), sonuc = document.getElementById('sonuc');
+    u2.textContent = '';
+    if (d === null) { sonuc.textContent = ''; u2.textContent = 'Sayı yaz.'; document.getElementById('tablo').innerHTML = ''; return; }
+    var temel = d * b.kat;
+    sonuc.textContent = '≈ ' + metrik(temel, b.tur);
+    var h = '<tr><th>Aynı miktar, öbür birimlerle</th><th class="sayi">Yaklaşık</th><th class="sayi">1 birim</th></tr>';
+    GRUPLAR.forEach(function (g) {
+      if (g[1] !== b.tur) return;
+      h += '<tr class="grup"><td colspan="3">' + g[0] + '</td></tr>';
+      g[2].forEach(function (x) {
+        h += '<tr><td>' + x[0] + '</td><td class="sayi">' + yaz(temel / x[1], 2) + '</td><td class="sayi soluk">' + metrik(x[1], g[1]) + '</td></tr>';
+      });
+    });
+    document.getElementById('tablo').innerHTML = h;
+  }
+  document.getElementById('deger').addEventListener('input', olcuHesap);
+  birim.addEventListener('change', olcuHesap);
+  olcuHesap();
+})();
+</script>
+</body>
+</html>
