@@ -19,6 +19,8 @@
       <div class="cipler" id="cipler" role="group" aria-label="Döneme göre süz"></div>
       <label class="onay"><input type="checkbox" id="komsu" checked> Komşu uygarlıkları göster</label>
       <label class="onay"><input type="checkbox" id="unesco"> Yalnız UNESCO Dünya Mirası</label>
+      <label class="onay"><input type="checkbox" id="yunan"> Yalnız Antik Yunan dünyası</label>
+      <div class="cipler" id="yunanCip" role="group" aria-label="Antik Yunan evresine göre süz" hidden></div>
       <p class="soluk kucuk" id="sayac" aria-live="polite" style="margin:.6rem 0 0"></p>
       <ul class="yer-liste" id="liste"></ul>
     </aside>
@@ -34,7 +36,8 @@
   var sorgu = new URLSearchParams(location.search);
   var durum = {
     donem: ARK.donemBul(sorgu.get('donem')) ? sorgu.get('donem') : '',
-    komsu: true, unesco: false, ara: ''
+    komsu: true, unesco: false, ara: '',
+    yunan: ARK.yunanBul(sorgu.get('yunan')) ? sorgu.get('yunan') : sorgu.get('yunan') ? '1' : ''   // '' kapalı, '1' hepsi, yoksa evre kimliği
   };
   var sira = {};
   ARK.donemler.forEach(function (d, i) { sira[d.id] = i; });
@@ -48,7 +51,9 @@
   function kucuk(s) { return s.toLocaleLowerCase('tr-TR'); }
 
   // Seçili dönem yerin dönemlerindeyse onun rengi, değilse yerin ilk döneminin rengi
+  // Antik Yunan süzgeci açıkken (ve dönem seçili değilken) evre rengi kullanılır.
   function renk(y) {
+    if (durum.yunan && !durum.donem && y.yunan) return ARK.yunanBul(durum.yunan !== '1' ? durum.yunan : y.yunan[0]).renk;
     var id = durum.donem && y.donem.indexOf(durum.donem) > -1 ? durum.donem : y.donem[0];
     return ARK.donemBul(id).renk;
   }
@@ -63,6 +68,10 @@
       (y.unesco ? ' · <span class="etiket unesco">UNESCO ' + y.unesco + '</span>' : '') + '</div>' +
       '<p>' + kacis(y.ozet) + '</p>' +
       '<div class="kucuk">' + (y.komsu ? 'Anadolu\'da aynı yıllar: ' : '') + d + '</div>' +
+      (y.yunan ? '<div class="kucuk" style="margin-top:.3rem">Antik Yunan: ' + y.yunan.map(function (id) {
+        var e = ARK.yunanBul(id);
+        return '<a href="antik-yunan.html#' + id + '"><span class="nokta" style="background:' + e.renk + '"></span>' + kacis(e.ad) + '</a>';
+      }).join(' · ') + '</div>' : '') +
       (y.komsu ? '' : '<div class="kucuk" style="margin-top:.4rem"><a href="rota.html?yerler=' + y.id + '">Rotaya ekle</a></div>') +
       (g ? '<div class="kunye" style="margin-top:.4rem">Fotoğraf: ' + kacis(g.y) + ', ' + kacis(g.l) + '</div>' : '') + '</div>';
   }
@@ -79,6 +88,7 @@
     if (durum.donem && y.donem.indexOf(durum.donem) < 0) return false;
     if (!durum.komsu && y.komsu) return false;
     if (durum.unesco && !y.unesco) return false;
+    if (durum.yunan && (!y.yunan || (durum.yunan !== '1' && y.yunan.indexOf(durum.yunan) < 0))) return false;
     if (durum.ara) {
       var a = kucuk(durum.ara);
       if (kucuk(y.ad).indexOf(a) < 0 && kucuk(y.il).indexOf(a) < 0) return false;
@@ -134,14 +144,32 @@
   });
   document.getElementById('komsu').addEventListener('change', function (e) { durum.komsu = e.target.checked; ciz(true); });
   document.getElementById('unesco').addEventListener('change', function (e) { durum.unesco = e.target.checked; ciz(true); });
+  // Antik Yunan süzgeci: onay kutusu açılınca evre çipleri görünür
+  var yunanKutu = document.getElementById('yunan'), yunanCip = document.getElementById('yunanCip');
+  yunanCip.innerHTML = '<button type="button" class="cip" data-evre="1">Bütün evreler</button>' +
+    ARK.yunan.map(function (e) {
+      return '<button type="button" class="cip" data-evre="' + e.id + '"><span class="nokta" style="background:' + e.renk + '"></span>' + e.ad + '</button>';
+    }).join('');
+  function yunanGuncelle() {
+    yunanKutu.checked = !!durum.yunan;
+    yunanCip.hidden = !durum.yunan;
+    yunanCip.querySelectorAll('.cip').forEach(function (c) { c.setAttribute('aria-pressed', String(c.getAttribute('data-evre') === durum.yunan)); });
+  }
+  yunanKutu.addEventListener('change', function (e) { durum.yunan = e.target.checked ? '1' : ''; yunanGuncelle(); ciz(true); });
+  yunanCip.addEventListener('click', function (e) {
+    var c = e.target.closest('.cip');
+    if (!c) return;
+    durum.yunan = c.getAttribute('data-evre');
+    yunanGuncelle(); ciz(true);
+  });
   document.getElementById('ara').addEventListener('input', function (e) { durum.ara = e.target.value.trim(); ciz(false); });
   document.getElementById('liste').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-id]');
     if (b) git(b.getAttribute('data-id'));
   });
 
-  cipGuncelle();
-  ciz(!!durum.donem);
+  cipGuncelle(); yunanGuncelle();
+  ciz(!!durum.donem || !!durum.yunan);
   if (sorgu.get('yer')) git(sorgu.get('yer'));
 })();
 </script>

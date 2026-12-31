@@ -33,7 +33,8 @@
 <script src="ortak.js"></script>
 <script>
 (function () {
-  var secili = 'gokturk';
+  var istenen = new URLSearchParams(location.search).get('yazi');
+  var secili = YAZILAR[istenen] ? istenen : 'gokturk';
   var metin = document.getElementById('metin'), sonuc = document.getElementById('sonuc');
   var cipler = document.getElementById('yazilar');
   function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

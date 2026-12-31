@@ -22,6 +22,8 @@
   function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function kar(l) { for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
 
+  // Komşu yerlerin dönemi Anadolu dizisiyle sorulursa yanıltıcı olur; sorular yalnız Anadolu'dan.
+  var ANADOLU = ARK.yerler.filter(function (y) { return !y.komsu; });
   // İki soru türü: yerin dönemi ve dönemin yeri. Her soruda tek doğru seçenek vardır.
   function soruUret(yer, tip) {
     if (tip === 0) {
@@ -32,13 +34,13 @@
         aciklama: yer.ozet, yer: yer };
     }
     var d = ARK.donemBul(yer.donem[0]);
-    var diger = kar(ARK.yerler.filter(function (y) { return y.donem.indexOf(d.id) < 0; })).slice(0, 3);
+    var diger = kar(ANADOLU.filter(function (y) { return y.donem.indexOf(d.id) < 0; })).slice(0, 3);
     return { soru: 'Hangisi <b>' + kacis(d.ad) + '</b> (' + ARK.aralikYaz(d) + ') yerlerinden biridir?',
       secenek: kar(diger.map(function (y) { return { yazi: y.ad, alt: y.il }; }).concat([{ yazi: yer.ad, alt: yer.il, dogru: true }])),
       aciklama: yer.ozet, yer: yer };
   }
   function basla() {
-    sorular = kar(ARK.yerler.slice()).slice(0, TUR).map(function (y, i) { return soruUret(y, i % 2); });
+    sorular = kar(ANADOLU.slice()).slice(0, TUR).map(function (y, i) { return soruUret(y, i % 2); });
     no = 0; puan = 0; soruCiz();
   }
   function soruCiz() {

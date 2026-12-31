@@ -94,7 +94,8 @@
         '<p class="soluk">' + ARK.aralikYaz(o) + ' · ' + sure(o.bas, o.bit) + '</p><p>' + kacis(o.not) + '</p>' +
         '<p class="kucuk" style="margin:0">Anadolu\'da aynı yıllar: ' + cagdas.map(function (d) {
           return '<a href="#' + d.id + '"><span class="nokta" style="background:' + d.renk + '"></span>' + kacis(d.ad) + '</a>';
-        }).join(' · ') + '</p>';
+        }).join(' · ') + '</p>' +
+        (o.bag ? '<div class="dugmeler"><a class="dugme" href="' + o.bag + '">Antik Yunan bölümü</a></div>' : '');
       return;
     }
     var d = ARK.donemBul(secili.id);

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Antik Yunan — Höyük</title>
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ortak.css">
+</head>
+<body>
+<main>
+  <section class="kahraman">
+    <h1>Antik Yunan dünyası</h1>
+    <p>Miken saraylarından Helenistik krallıklara bin beş yüz yıl. Bu dünya Ege'nin iki yakasına yayılır: Atina ve Olympia kadar Milet, Efes, Priene ve Halikarnas da onun parçasıdır.</p>
+    <div class="dugmeler">
+      <a class="dugme" href="harita.html?yunan=1">Haritada göster</a>
+      <a class="dugme ikincil" href="#duzenler">Sütun düzenleri</a>
+    </div>
+  </section>
+
+  <section class="bolum">
+    <h2>Beş evre</h2>
+    <div class="serit-onizleme" id="serit" aria-hidden="true"></div>
+    <div class="izgara" id="evreler"></div>
+    <p class="soluk kucuk" style="margin-top:.8rem;max-width:46rem">Öncesinde Girit'te Minos sarayları vardır (MÖ 2000–1450; <a href="harita.html?yer=knossos">Knossos</a>). Sonrasında Yunan kentleri <a href="donem.html?id=roma">Roma</a> yönetiminde yaşamayı sürdürür. Evre sınırları Yunanistan için kullanılan olağan tarihlerdir; yaklaşık sayılmalıdır.</p>
+  </section>
+
+  <div id="bolumler"></div>
+
+  <section class="bolum" id="duzenler">
+    <h2>Sütun düzenleri</h2>
+    <p style="max-width:46rem">Bir Yunan tapınağına bakınca ilk sorulacak soru hangi düzende yapıldığıdır. Yanıt çoğu kez sütun başlığından ve onun üstündeki frizden okunur.</p>
+    <div class="duzenler" id="duzenKart"></div>
+    <p class="soluk kucuk" style="margin-top:.8rem">Çizimler şemadır; oranlar yaklaşık verilmiştir. Terimler için: <a href="sozluk.html">Sözlük</a></p>
+  </section>
+
+  <section class="bolum">
+    <h2>İlgili araçlar</h2>
+    <div class="izgara">
+      <a class="kart" href="yazi.html?yazi=yunan"><h3>Adını Yunan harfleriyle yaz</h3><p class="soluk kucuk" style="margin:0">Yazıtlardaki gibi büyük harflerle; Fenike alfabesiyle yan yana dene.</p></a>
+      <a class="kart" href="yunan.html"><h3>Yunan harfli sayılar</h3><p class="soluk kucuk" style="margin:0">Yazıt ve sikkelerdeki harf-sayıları okur ve yazar.</p></a>
+      <a class="kart" href="olcu.html"><h3>Antik ölçüler</h3><p class="soluk kucuk" style="margin:0">Stadion, ayak ve öteki ölçüleri metreye çevirir.</p></a>
+      <a class="kart" href="zaman.html"><h3>Zaman çizelgesi</h3><p class="soluk kucuk" style="margin:0">Ege şeridini Anadolu, Mezopotamya ve Mısır ile yan yana gör.</p></a>
+    </div>
+  </section>
+  <p class="kunye" style="margin-top:1.5rem">Fotoğrafların yazar ve lisans bilgisi: <a href="gorseller.html">Görsel künyeleri</a></p>
+</main>
+<style>
+.duzenler { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.duzenler svg { width: 100%; height: auto; display: block; max-width: 340px; margin: 0 auto .6rem; color: var(--murekkep); }
+.duzenler svg .govde { fill: var(--kagit); stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+.duzenler svg .ince { fill: none; stroke: currentColor; stroke-width: .8; opacity: .55; }
+.duzenler svg .ok { stroke: var(--vurgu); stroke-width: 1; fill: none; }
+.duzenler svg text { fill: var(--murekkep); font-family: var(--govde); font-size: 11px; }
+.duzenler ul { margin: .3rem 0 .6rem; padding-left: 1.1rem; }
+.duzenler li { margin: .2rem 0; }
+.evre-bas { display: flex; align-items: baseline; gap: .4rem 1rem; flex-wrap: wrap; }
+</style>
+<script src="veri.js"></script>
+<script src="gorsel-veri.js"></script>
+<script src="ortak.js"></script>
+<script>
+(function () {
+  function kacis(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function yerleri(e) { return ARK.yerler.filter(function (y) { return (y.yunan || []).indexOf(e.id) > -1; }); }
+
+  document.getElementById('serit').innerHTML = ARK.yunan.map(function (e) {
+    return '<span style="flex:' + (e.bit - e.bas) + ';background:' + e.renk + '"></span>';
+  }).join('');
+  document.getElementById('evreler').innerHTML = ARK.yunan.map(function (e) {
+    return '<a class="kart" href="#' + e.id + '"><h3><span class="nokta" style="background:' + e.renk + '"></span>' + kacis(e.ad) + '</h3>' +
+      '<p class="soluk kucuk">' + ARK.aralikYaz(e) + '</p><p class="kucuk" style="margin:0">' + yerleri(e).length + ' yer</p></a>';
+  }).join('');
+
+  function kartlar(l) {
+    return '<div class="izgara">' + l.map(function (y) {
+      var g = GORSEL[y.id];
+      return '<a class="kart gorselli" href="harita.html?yer=' + y.id + '">' +
+        (g ? '<img src="gorsel/' + g.d + '" alt="' + kacis(y.ad) + '" loading="lazy" width="480" height="320">' : '') +
+        '<div class="ic"><h3>' + kacis(y.ad) + '</h3><p class="soluk kucuk" style="margin:0 0 .4rem">' + kacis(y.il) +
+        (y.unesco ? ' · <span class="etiket unesco">UNESCO ' + y.unesco + '</span>' : '') + '</p><p class="kucuk" style="margin:0">' + kacis(y.ozet) + '</p></div></a>';
+    }).join('') + '</div>';
+  }
+
+  document.getElementById('bolumler').innerHTML = ARK.yunan.map(function (e) {
+    var l = yerleri(e), anadolu = l.filter(function (y) { return !y.komsu; }), karsi = l.filter(function (y) { return y.komsu; });
+    var cagdas = ARK.donemler.filter(function (d) { return d.bas < e.bit && d.bit > e.bas; });
+    return '<section class="bolum" id="' + e.id + '">' +
+      '<div class="evre-bas"><h2 style="margin:0"><span class="nokta" style="background:' + e.renk + '"></span>' + kacis(e.ad) + '</h2>' +
+      '<span class="soluk">' + ARK.aralikYaz(e) + '</span></div>' +
+      '<p style="max-width:46rem;font-size:1.08rem;margin-top:.6rem">' + kacis(e.ozet) + '</p>' +
+      '<ul style="max-width:46rem">' + e.maddeler.map(function (m) { return '<li style="margin:.35rem 0">' + kacis(m) + '</li>'; }).join('') + '</ul>' +
+      '<p class="kucuk">Anadolu\'da aynı yıllar: ' + cagdas.map(function (d) {
+        return '<a href="donem.html?id=' + d.id + '"><span class="nokta" style="background:' + d.renk + '"></span>' + kacis(d.ad) + '</a>';
+      }).join(' · ') + '</p>' +
+      (e.not ? '<div class="not" style="margin:0 0 1rem;max-width:46rem">' + kacis(e.not) + '</div>' : '') +
+      (karsi.length ? '<h3>Yunanistan\'da</h3>' + kartlar(karsi) : '') +
+      (anadolu.length ? '<h3 style="margin-top:1.2rem">Anadolu\'da</h3>' + kartlar(anadolu) : '') +
+      '<div class="dugmeler"><a class="dugme ikincil" href="harita.html?yunan=' + e.id + '">Bu evreyi haritada göster</a></div></section>';
+  }).join('');
+
+  // ---- Sütun düzenleri: şematik çizim ----
+  function dik(x, y, w, h, rx) { return '<rect class="govde" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"' + (rx ? ' rx="' + rx + '"' : '') + '/>'; }
+  function basamak() { return dik(30, 340, 140, 10) + dik(24, 350, 152, 10) + dik(18, 360, 164, 10); }
+  // Gövde ve yivler: altta [a1, a2], üstte [u1, u2]
+  function govde(a1, a2, yAlt, u1, u2, yUst, yiv) {
+    var h = '<path class="govde" d="M' + a1 + ' ' + yAlt + ' L' + u1 + ' ' + yUst + ' H' + u2 + ' L' + a2 + ' ' + yAlt + ' Z"/>';
+    for (var i = 1; i < yiv; i++) {
+      var t = i / yiv;
+      h += '<path class="ince" d="M' + (a1 + (a2 - a1) * t).toFixed(1) + ' ' + yAlt + ' L' + (u1 + (u2 - u1) * t).toFixed(1) + ' ' + yUst + '"/>';
+    }
+    return h;
+  }
+  function etiket(y, satirlar, x0) {
+    var h = '<path class="ok" d="M' + (x0 || 168) + ' ' + y + ' H186"/>';
+    satirlar.forEach(function (s, i) { h += '<text x="190" y="' + (y + 4 + i * 13 - (satirlar.length - 1) * 6.5) + '">' + s + '</text>'; });
+    return h;
+  }
+  function iyonSacak() {
+    var h = dik(36, 66, 128, 30) + '<path class="ince" d="M36 76 H164 M36 86 H164"/>' + dik(36, 44, 128, 22);
+    for (var x = 36; x < 162; x += 8) h += dik(x, 38, 5, 6);
+    return h + dik(30, 28, 140, 10);
+  }
+  function iyonKaide() { return dik(72, 330, 56, 10, 5) + dik(76, 324, 48, 6) + dik(74, 316, 52, 8, 4); }
+
+  var CIZIM = {
+    dor: function () {
+      var h = basamak() + govde(72, 128, 340, 78, 122, 128, 6) + '<path class="ince" d="M78 133 H122"/>';
+      h += '<path class="govde" d="M78 128 Q66 126 64 116 H136 Q134 126 122 128 Z"/>' + dik(62, 104, 76, 12);   // ekhinus, abakus
+      h += dik(36, 76, 128, 28);                                                                                // arşitrav
+      h += dik(36, 44, 128, 32);                                                                                // friz
+      [36, 92, 148].forEach(function (x) { h += dik(x, 44, 16, 32) + '<path class="ince" d="M' + (x + 5.3) + ' 46 V74 M' + (x + 10.7) + ' 46 V74"/>'; });
+      h += dik(30, 34, 140, 10);
+      return h + etiket(60, ['triglif ve metop']) + etiket(90, ['düz arşitrav']) + etiket(113, ['yastık biçimli', 'başlık'], 140) +
+        etiket(235, ['kalın, yivli gövde'], 130) + etiket(336, ['kaide yok'], 130);
+    },
+    iyon: function () {
+      var h = basamak() + iyonKaide() + govde(80, 120, 316, 83, 117, 126, 7);
+      h += dik(82, 118, 36, 8) + dik(66, 96, 68, 6);
+      h += '<path class="govde" d="M70 102 H130"/>';
+      h += '<path class="govde" d="M70 102 A12 12 0 0 0 70 126 A9 9 0 0 0 70 108 A6 6 0 0 0 70 120 A3 3 0 0 0 70 114"/>';
+      h += '<path class="govde" d="M130 102 A12 12 0 0 1 130 126 A9 9 0 0 1 130 108 A6 6 0 0 1 130 120 A3 3 0 0 1 130 114"/>';
+      h += iyonSacak();
+      return h + etiket(50, ['kesintisiz friz,', 'altında diş sırası']) + etiket(81, ['üç şeritli arşitrav']) + etiket(112, ['volütlü başlık'], 144) +
+        etiket(235, ['ince, yivli gövde'], 122) + etiket(326, ['kaide'], 130);
+    },
+    korint: function () {
+      var h = basamak() + iyonKaide() + govde(80, 120, 316, 83, 117, 142, 7);
+      h += '<path class="govde" d="M83 140 C83 122 70 112 66 102 H134 C130 112 117 122 117 140 Z"/>';
+      function yaprak(x, b, t) {
+        return '<path class="govde" d="M' + (x - 5) + ' ' + b + ' C' + (x - 8) + ' ' + (b - 8) + ' ' + (x - 4) + ' ' + (t + 3) + ' ' + x + ' ' + t +
+          ' C' + (x + 4) + ' ' + (t + 3) + ' ' + (x + 8) + ' ' + (b - 8) + ' ' + (x + 5) + ' ' + b + ' Z"/><path class="ince" d="M' + x + ' ' + b + ' V' + (t + 4) + '"/>';
+      }
+      [80, 93, 107, 120].forEach(function (x) { h += yaprak(x, 127, 107); });
+      [87, 100, 113].forEach(function (x) { h += yaprak(x, 140, 121); });
+      h += '<path class="govde" style="fill:none" d="M73 100 A5 5 0 0 0 73 110 A3 3 0 0 0 73 104"/><path class="govde" style="fill:none" d="M127 100 A5 5 0 0 1 127 110 A3 3 0 0 1 127 104"/>';
+      h += dik(81, 139, 38, 4, 2) + dik(64, 96, 72, 5);
+      h += iyonSacak();
+      return h + etiket(50, ['friz']) + etiket(81, ['arşitrav']) + etiket(118, ['akanthus', 'yapraklı başlık'], 136) +
+        etiket(235, ['ince, yivli gövde'], 122) + etiket(326, ['kaide'], 130);
+    }
+  };
+  function bag(id, yazi) { return '<a href="harita.html?yer=' + id + '">' + yazi + '</a>'; }
+  var DUZEN = [
+    { id: 'dor', ad: 'Dor düzeni', nerede: 'Yunan anakarası ve Batı Akdeniz kolonileri; MÖ 7. yüzyıldan itibaren.',
+      tani: ['Sütun kaidesizdir; doğrudan tapınağın en üst basamağına (stylobat) oturur.',
+        'Gövde kalındır, yukarı doğru incelir; yivler keskin kenarla birleşir.',
+        'Başlık sadedir: yastık biçimli ekhinus ve üstünde kare abakus.',
+        'Frizde üç çubuklu triglifler ile aralarındaki metop levhaları sırayla dizilir.'],
+      ornek: bag('atina', 'Atina, Parthenon') + ' · ' + bag('olympia', 'Olympia, Zeus Tapınağı') + ' · ' + bag('korinth', 'Korinth, Apollon Tapınağı') +
+        ' · Anadolu\'da ' + bag('assos', 'Assos, Athena Tapınağı') },
+    { id: 'iyon', ad: 'İyon düzeni', nerede: 'Batı Anadolu kıyısı ve Ege adaları; MÖ 6. yüzyıldan itibaren.',
+      tani: ['Sütun profilli bir kaide üzerinde durur.',
+        'Gövde Dor düzenine göre ince ve uzundur; yivler arasında düz şeritler kalır.',
+        'Başlığın iki yanında salyangoz biçimli kıvrımlar (volüt) vardır.',
+        'Arşitrav üç yatay şeride bölünür; üstünde kesintisiz bir friz, diş sırası ya da ikisi birden bulunur.'],
+      ornek: bag('priene', 'Priene, Athena Tapınağı') + ' · ' + bag('efes', 'Efes, Artemis Tapınağı') + ' · ' + bag('didim', 'Didyma, Apollon Tapınağı') +
+        ' · ' + bag('atina', 'Atina, Erekhtheion') },
+    { id: 'korint', ad: 'Korint düzeni', nerede: 'MÖ 5. yüzyıl sonunda ortaya çıkar; Helenistik ve özellikle Roma döneminde yaygınlaşır.',
+      tani: ['Kaide, gövde ve saçaklık İyon düzenine benzer.',
+        'Ayırt edici olan başlıktır: çan biçimli gövdeyi iki sıra akanthus yaprağı sarar.',
+        'Köşelerde küçük volütler abakusu taşır.',
+        'Başlık her yönden aynı göründüğü için köşe sütunlarında sorun çıkarmaz.'],
+      ornek: bag('bassai', 'Bassai, Apollon Tapınağı') + ' (bilinen en eski örnek) · ' + bag('atina', 'Atina, Olympieion') +
+        ' · ' + bag('epidauros', 'Epidauros, tholos') + ' · Anadolu\'da Euromos Zeus Tapınağı (Roma dönemi)' }
+  ];
+  document.getElementById('duzenKart').innerHTML = DUZEN.map(function (d) {
+    return '<div class="kart" id="' + d.id + '"><svg viewBox="0 0 300 380" role="img" aria-label="' + d.ad + ' şeması">' + CIZIM[d.id]() + '</svg>' +
+      '<h3>' + d.ad + '</h3><p class="soluk kucuk" style="margin:0">' + d.nerede + '</p>' +
+      '<ul class="kucuk">' + d.tani.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' +
+      '<p class="kucuk" style="margin:0"><b>Nerede görülür:</b> ' + d.ornek + '</p></div>';
+  }).join('');
+
+  if (location.hash) { var el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }
+})();
+</script>
+</body>
+</html>

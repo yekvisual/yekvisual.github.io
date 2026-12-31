@@ -33,7 +33,7 @@
   }
   var cagdas = [];
   ARK.komsu.forEach(function (s) {
-    s.ogeler.forEach(function (o) { if (o.bas < d.bit && o.bit > d.bas) cagdas.push('<li><b>' + kacis(s.serit) + ':</b> ' + kacis(o.ad) + ' <span class="soluk kucuk">' + ARK.aralikYaz(o) + '</span> — ' + kacis(o.not) + '</li>'); });
+    s.ogeler.forEach(function (o) { if (o.bas < d.bit && o.bit > d.bas) cagdas.push('<li><b>' + kacis(s.serit) + ':</b> ' + kacis(o.ad) + ' <span class="soluk kucuk">' + ARK.aralikYaz(o) + '</span> — ' + kacis(o.not) + (o.bag ? ' <a href="' + o.bag + '">Antik Yunan bölümü</a>' : '') + '</li>'); });
   });
   var once = ARK.donemler[i - 1], sonra = ARK.donemler[i + 1];
   document.getElementById('govde').innerHTML =

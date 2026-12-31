@@ -4,6 +4,7 @@
     ['index.html', 'Ana sayfa'],
     ['harita.html', 'Harita'],
     ['zaman.html', 'Zaman çizelgesi'],
+    ['antik-yunan.html', 'Antik Yunan'],
     ['araclar.html', 'Araçlar'],
     ['sozluk.html', 'Sözlük']
   ];

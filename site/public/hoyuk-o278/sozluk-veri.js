@@ -76,6 +76,19 @@ var SOZLUK = [
   ['Termolüminesans', 'Pişmiş toprak ve yanmış taşın son ısıtıldığı zamanı, biriktirdiği ışımadan ölçen tarihleme yöntemi.', 'tarihleme'],
   ['Tipoloji', 'Buluntuların biçim ve özelliklerine göre gruplanması; grupların zaman içindeki değişimi göreli tarihleme sağlar.', 'tarihleme'],
   ['Tümülüs', 'Mezarın üzerine toprak ya da taş yığılarak oluşturulan yapay tepe. Höyükten farkı, yerleşim değil mezar olmasıdır.', 'mimari'],
-  ['Yüzey araştırması', 'Kazı yapmadan, bir bölgeyi yürüyerek tarayıp yüzeydeki kalıntı ve buluntuları kaydetme çalışması.', 'kazi']
+  ['Yüzey araştırması', 'Kazı yapmadan, bir bölgeyi yürüyerek tarayıp yüzeydeki kalıntı ve buluntuları kaydetme çalışması.', 'kazi'],
+  ['Akanthus', 'Derin dilimli yapraklarıyla Korint sütun başlığına örnek olan Akdeniz bitkisi (ayı pençesi); bu yaprağın taşa işlenmiş bezemesi.', 'mimari'],
+  ['Alınlık', 'Beşik çatılı yapının dar yüzünde, çatı ile saçaklık arasında kalan üçgen alan; tapınaklarda çoğu kez heykellerle doldurulur.', 'mimari'],
+  ['Arşitrav', 'Sütun başlıklarının üzerine oturan, sütunları birbirine bağlayan yatay taş kiriş; saçaklığın en alt bölümü.', 'mimari'],
+  ['Friz', 'Saçaklıkta arşitrav ile korniş arasındaki yatay kuşak. Dor düzeninde triglif ve metoplara bölünür; İyon düzeninde kesintisizdir ve çoğu kez kabartmalıdır.', 'mimari'],
+  ['Kouros', 'Arkaik Dönem Yunan heykelinde ayakta duran, bir ayağı öne atılmış çıplak genç erkek figürü. Giyimli genç kadın figürüne kore denir.', 'buluntu'],
+  ['Linear B', 'Miken saraylarında kil tabletlere yazılan hece yazısı; Yunancanın bilinen en eski yazılı biçimini verir. 1952\'de çözülmüştür.', 'yazi'],
+  ['Metop', 'Dor frizinde iki triglif arasında kalan, düz ya da kabartmalı dörtgen levha.', 'mimari'],
+  ['Peripteros', 'Dört yanı tek sıra sütunla çevrili tapınak planı. Sütun sırası çift ise dipteros denir.', 'mimari'],
+  ['Polis', 'Antik Yunan\'da bir kent ile çevresindeki kırsal alandan oluşan, kendi yasaları ve yurttaşlar topluluğu olan bağımsız kent devleti.', 'genel'],
+  ['Stylobat', 'Tapınağın basamaklı alt yapısının en üst basamağı; sütunların üzerinde durduğu düzlem.', 'mimari'],
+  ['Tholos', 'Yuvarlak planlı yapı. Miken döneminde arı kovanı biçimli taş kubbeli mezar için, Klasik dönemde yuvarlak kutsal yapılar için kullanılır.', 'mimari'],
+  ['Triglif', 'Dor frizinde metopların arasında yer alan, düşey yivlerle üç çubuğa bölünmüş blok.', 'mimari'],
+  ['Volüt', 'İyon sütun başlığının iki yanındaki salyangoz biçimli kıvrım; Korint başlığının köşelerinde küçük biçimiyle yinelenir.', 'mimari']
 ];
 if (typeof module !== 'undefined') module.exports = SOZLUK;

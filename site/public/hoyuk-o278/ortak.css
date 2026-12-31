@@ -23,6 +23,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -110,6 +111,7 @@ label { display: block; font-size: .85rem; color: var(--soluk); margin-bottom: .
 .sayilar { display: flex; gap: 2rem; flex-wrap: wrap; margin: 1.5rem 0 2.5rem; }
 .sayilar b { display: block; font-family: var(--baslik); font-size: 2rem; line-height: 1; }
 .bolum { margin-top: 2.5rem; }
+.bolum[id], .kart[id] { scroll-margin-top: 7.5rem; }   /* yapışkan üst şeridin altında kalmasın */
 .bolum > h2 { margin-bottom: .9rem; }
 .serit-onizleme { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: .25rem 0 .5rem; }
 .serit-onizleme span { display: block; height: 100%; }
@@ -201,6 +203,7 @@ textarea.kod { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 .satir.uc { grid-template-columns: 1fr 1fr 1fr; }
 @media (max-width: 520px) { .arac .satir.uc { grid-template-columns: 1fr; } }
 .kart + .kart { margin-top: 1rem; }
+.izgara > .kart, .kapilar > .kart, .duzenler > .kart { margin-top: 0; }   /* ızgarada aralığı gap verir */
 .kart > h2 { font-size: 1.15rem; }
 table.cizelge { width: 100%; border-collapse: collapse; font-size: .92rem; }
 table.cizelge th, table.cizelge td { text-align: left; padding: .4rem .5rem; border-top: 1px solid var(--cizgi); }

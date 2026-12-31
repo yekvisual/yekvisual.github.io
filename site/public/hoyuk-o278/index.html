@@ -28,10 +28,19 @@
   </section>
 
   <section class="bolum">
+    <h2>Ege'nin iki yakası</h2>
+    <a class="kart" href="antik-yunan.html" id="yunanKart">
+      <div class="serit-onizleme" id="yunanSerit" aria-hidden="true"></div>
+      <h3>Antik Yunan dünyası</h3>
+      <p class="soluk" style="margin:0;max-width:46rem">Miken'den Helenistik Dönem'e beş evre; Atina, Delfi ve Olympia ile Milet, Efes ve Priene aynı başlık altında. Dor, İyon ve Korint düzenlerini ayırt etmeyi gösteren çizimli rehber.</p>
+    </a>
+  </section>
+
+  <section class="bolum">
     <h2>Nereden başlamalı?</h2>
     <div class="kapilar">
       <div class="kart"><h3>Merak ediyorum</h3><p class="soluk kucuk" style="margin:0">Gezmek, görmek, büyük resmi anlamak için.</p>
-        <ul><li><a href="harita.html">Ören yeri haritası</a></li><li><a href="zaman.html">Zaman çizelgesi</a></li><li><a href="rota.html">Gezi rotası</a></li><li><a href="yazi.html">Adını antik yazıyla yaz</a></li></ul></div>
+        <ul><li><a href="harita.html">Ören yeri haritası</a></li><li><a href="zaman.html">Zaman çizelgesi</a></li><li><a href="antik-yunan.html">Antik Yunan dünyası</a></li><li><a href="rota.html">Gezi rotası</a></li><li><a href="yazi.html">Adını antik yazıyla yaz</a></li></ul></div>
       <div class="kart"><h3>Öğreniyorum, öğretiyorum</h3><p class="soluk kucuk" style="margin:0">Ders ve sınıf için.</p>
         <ul><li><a href="oyun-donem.html">Hangi dönem? testi</a></li><li><a href="oyun-harita.html">Haritada bul</a></li><li><a href="sozluk.html">Sözlük</a></li><li><a href="roma.html">Roma rakamları</a> · <a href="yunan.html">Yunan sayıları</a></li></ul></div>
       <div class="kart"><h3>Sahadayım</h3><p class="soluk kucuk" style="margin:0">Kazı ve belgeleme işleri için.</p>
@@ -63,6 +72,10 @@
     return '<span style="flex:' + (d.bit - d.bas) + ';background:' + d.renk + '"></span>';
   }).join('');
 
+  document.getElementById('yunanSerit').innerHTML = ARK.yunan.map(function (e) {
+    return '<span style="flex:' + (e.bit - e.bas) + ';background:' + e.renk + '"></span>';
+  }).join('');
+
   document.getElementById('donemler').innerHTML = ARK.donemler.map(function (d) {
     var n = ARK.yerler.filter(function (y) { return y.donem.indexOf(d.id) > -1; }).length;
     return '<a class="kart" href="donem.html?id=' + d.id + '"><h3><span class="nokta" style="background:' + d.renk + '"></span>' + d.ad + '</h3>' +
@@ -72,8 +85,9 @@
   var one = ['gobeklitepe', 'catalhoyuk', 'hattusa', 'gordion', 'efes', 'nemrut', 'ani', 'edirne'];
   document.getElementById('one').innerHTML = one.map(function (id) {
     var y = ARK.yerler.find(function (v) { return v.id === id; }), g = GORSEL[id], d = ARK.donemBul(y.donem[0]);
+    var son = ARK.donemBul(y.donem[y.donem.length - 1]), donemYazi = d.ad + (son !== d ? ' – ' + son.ad : '');
     return '<a class="kart gorselli" href="harita.html?yer=' + id + '">' + (g ? '<img src="gorsel/' + g.d + '" alt="" loading="lazy" width="480" height="320">' : '') +
-      '<div class="ic"><h3>' + y.ad + '</h3><p class="soluk kucuk" style="margin:0"><span class="nokta" style="background:' + d.renk + '"></span>' + d.ad + ' · ' + y.il + '</p></div></a>';
+      '<div class="ic"><h3>' + y.ad + '</h3><p class="soluk kucuk" style="margin:0"><span class="nokta" style="background:' + d.renk + '"></span>' + donemYazi + ' · ' + y.il + '</p></div></a>';
   }).join('');
 })();
 </script>

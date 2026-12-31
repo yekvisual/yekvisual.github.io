@@ -266,6 +266,13 @@ var GORSEL = {
   "lu": "https://creativecommons.org/licenses/by-sa/4.0",
   "k": "https://commons.wikimedia.org/wiki/File:Anavarza_Triumphal_arch_in_Anazarbus_2754.jpg"
  },
+ "halikarnas": {
+  "d": "halikarnas.jpg",
+  "y": "Jona Lendering",
+  "l": "CC0",
+  "lu": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "k": "https://commons.wikimedia.org/wiki/File:Mausoleum_at_Halicarnassus_at_the_Bodrum_Museum_of_Underwater_Archaeology.jpg"
+ },
  "dara": {
   "d": "dara.jpg",
   "y": "Nevit Dilmen",
@@ -433,6 +440,76 @@ var GORSEL = {
   "l": "CC BY-SA 3.0",
   "lu": "https://creativecommons.org/licenses/by-sa/3.0",
   "k": "https://commons.wikimedia.org/wiki/File:Palmyra_03.jpg"
+ },
+ "pylos": {
+  "d": "pylos.jpg",
+  "y": "Alun Salt",
+  "l": "CC BY-SA 2.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/2.0",
+  "k": "https://commons.wikimedia.org/wiki/File:Ancient_Bath_in_Pylos.jpg"
+ },
+ "lefkandi": {
+  "d": "lefkandi.jpg",
+  "y": "Mark Landon (photographed in 1991; digitized in 2021)",
+  "l": "CC0",
+  "lu": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "k": "https://commons.wikimedia.org/wiki/File:Lefkandi_Heroon_from_E.jpg"
+ },
+ "olympia": {
+  "d": "olympia.jpg",
+  "y": "John Karakatsanis from Athens, Greece",
+  "l": "CC BY-SA 2.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/2.0",
+  "k": "https://commons.wikimedia.org/wiki/File:Ancient_Olympia,_Greece2.jpg"
+ },
+ "delfi": {
+  "d": "delfi.jpg",
+  "y": "tamara semina",
+  "l": "CC BY-SA 3.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/3.0",
+  "k": "https://commons.wikimedia.org/wiki/File:Delphi,_Greece_-_panoramio.jpg"
+ },
+ "korinth": {
+  "d": "korinth.jpg",
+  "y": "George E. Koronaios",
+  "l": "CC0",
+  "lu": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "k": "https://commons.wikimedia.org/wiki/File:The_Temple_of_Apollo_(6th_century_B.C.)_in_Corinth_on_3_June_2018.jpg"
+ },
+ "sparta": {
+  "d": "sparta.jpg",
+  "y": "George E. Koronaios",
+  "l": "CC0",
+  "lu": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "k": "https://commons.wikimedia.org/wiki/File:The_ruins_of_the_ancient_Theatre_of_Sparta_on_May_15,_2019.jpg"
+ },
+ "delos": {
+  "d": "delos.jpg",
+  "y": "Vijinn",
+  "l": "CC BY-SA 3.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/3.0",
+  "k": "https://commons.wikimedia.org/wiki/File:Delos_general.jpg"
+ },
+ "bassai": {
+  "d": "bassai.jpg",
+  "y": "Mark Landon (photographed in 1982; digitized in 2021)",
+  "l": "CC0",
+  "lu": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "k": "https://commons.wikimedia.org/wiki/File:Temple_of_Apollo_Bassae_1982.jpg"
+ },
+ "epidauros": {
+  "d": "epidauros.jpg",
+  "y": "Carole Raddato from FRANKFURT, Germany",
+  "l": "CC BY-SA 2.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/2.0",
+  "k": "https://commons.wikimedia.org/wiki/File:The_great_theater_of_Epidaurus,_designed_by_Polykleitos_the_Younger_in_the_4th_century_BC,_Sanctuary_of_Asklepeios_at_Epidaurus,_Greece_(14015010416).jpg"
+ },
+ "vergina": {
+  "d": "vergina.jpg",
+  "y": "Panegyrics of Granovetter (Sarah Murray)",
+  "l": "Public domain",
+  "lu": "",
+  "k": "https://commons.wikimedia.org/wiki/File:Facade_of_Philip_II_tomb_Vergina_Greece.jpg"
  }
 };
 if (typeof module !== "undefined") module.exports = GORSEL;
